@@ -221,3 +221,15 @@ def world_resolution() -> str | None:
 
 def tile_count() -> int:
     return len(list(DEM_DIR.glob("*.tif"))) if DEM_DIR.exists() else 0
+
+
+def tile_here(lat: float, lon: float) -> tuple[str, bool]:
+    """Which 90 m tile covers this point, and is it on disk?
+
+    Public because two callers want it: the doctor, to report which
+    source answered, and the explanation in the interface, to say why
+    the height came from the world layer instead. Both used to reach
+    into the class for the name and rebuild the path by hand.
+    """
+    name = Elevation.tile_name(lat, lon)
+    return name, (DEM_DIR / f"{name}.tif").exists()

@@ -47,6 +47,14 @@ which rivers, which motorways, where the land rises. Following a line as
 movement: a border, a river, a road. Distance to a place, neighbouring
 countries with border lengths.
 
+And underneath all three, a fourth: **why does it say that.** Every
+answer is a selection. One of forty places gets named, a hill is
+mentioned or is not, a section is missing. A sighted reader tells an
+empty map from an unmapped one at a glance. Read aloud they are the same
+silence, so the rules have to be askable: Ctrl+Y says which thresholds
+produced the line you just heard, and Ctrl+K says what the current scale
+shows before you go looking.
+
 ## What is in it
 
 | Layer | Coverage | Count |
@@ -81,16 +89,21 @@ python -m venv .venv
 Then fetch the data. This is where the patience goes:
 
 ```
-.venv\Scripts\python scripts/fetch_data.py --minimal    # ~500 MB, Europe
+atlas-data --minimal          # ~500 MB, Europe
 ```
 
 or the whole world, which is what the counts above describe:
 
 ```
-.venv\Scripts\python scripts/fetch_data.py --fine-elevation
-.venv\Scripts\python scripts/fetch_data.py --dem Netherlands Belgium
-.venv\Scripts\python scripts/fetch_data.py --osm europe/netherlands
+atlas-data --fine-elevation
+atlas-data --dem Netherlands Belgium
+atlas-data --osm europe/netherlands
 ```
+
+`atlas-data --status` says what is installed, `--check` looks for newer
+versions without downloading anything, `--update` fetches them and
+rebuilds the caches, and `--rebuild` clears the parsed caches on their
+own.
 
 About 5 GB in total, and the first start after fetching spends roughly a
 minute building a cache. After that it opens in two and a half seconds
@@ -100,6 +113,7 @@ and answers in milliseconds.
 atlas-gui        # graphical interface
 atlas            # or the console version
 atlas-doctor     # check the installation
+atlas-data       # fetch or update the data
 ```
 
 Press `h` in the console or Ctrl+Shift+P in the interface for every
@@ -123,7 +137,11 @@ fine for unhurried exploration. Braille follows the review cursor, which
 works until you start moving quickly and new lines overwrite what you
 were reading.
 
-Both share the same logic; only the presentation differs.
+Both share the same logic; only the presentation differs. That is now
+true. It was a claim in this file while the console carried a second
+copy of the whole tool, which is why for a while `p Springfield` asked
+which one in the interface and quietly took the largest in the console.
+A test asserts the two reach the same set of capabilities.
 
 ## GUI layout
 
@@ -139,7 +157,23 @@ Arrow keys move the map, but only while the map pane has focus. Inside
 the observations list they keep doing what your screen reader expects.
 
 Reading through observations never moves you. Enter on an item, or
-Ctrl+T, travels to what that line refers to.
+Ctrl+Shift+T, travels to what that line refers to.
+
+The menu bar is the model. Six menus, and the middle three are the three
+questions, in order:
+
+| Menu | What is in it |
+|---|---|
+| Move | the eight directions, step size, zoom, back and forward |
+| Where am I | position, full description, why this answer, what this scale shows |
+| What is around me | look ahead, elevation profile, water, landmarks, places within a radius |
+| How does this connect | what lies in between, distance to, follow a line, neighbouring countries |
+| Go | countries, places, bookmarks, where have I been |
+| Data | what is installed, coverage of where I have been, inspect this point |
+
+A new layer joins an existing question rather than getting a menu of its
+own. That is the rule that keeps the shortcut list from growing with
+every source until the tool becomes the thing it was meant to replace.
 
 Every action is in a menu with a shortcut, so nothing has to be
 memorised to be discoverable.
@@ -155,34 +189,49 @@ a   d        west              east
 z s c        southwest  south  southeast
 ```
 
-| Key | Action |
-|---|---|
-| `+` `-` | step size, 1 km to 1000 km |
-| `,` `.` | back and forward through history |
-| enter | full description of this spot |
-| `l` | what lies ahead, without walking there |
-| `v` | elevation profile |
-| `k` | water in the area |
-| `r <km>` | places within that many kilometres |
-| `n` | neighbouring countries with border length |
-| `g <country>` | go to a country |
-| `p <place>` | go to a place |
-| `b <country>` | follow the border with that country |
-| `f <place>` | how far is it to |
-| `m <name>` | set a bookmark |
-| `j <name>` | go to a bookmark |
-| `J` | list bookmarks |
-| `H` | where have I been |
-| `h` / `x` | help / quit |
+The console keys, and their shortcut in the interface:
+
+| Key | Interface | Action |
+|---|---|---|
+| `+` `-` | Ctrl+Up, Ctrl+Down | step size, 250 m to 1000 km |
+| `,` `.` | Alt+Left, Alt+Right | back and forward through history |
+| `i` | Ctrl+Enter | zoom into a town, or back out again |
+| enter | Ctrl+D | full description of this spot |
+| `y` | Ctrl+Y | why this answer: the thresholds behind it |
+| `S` | Ctrl+K | what this step size shows |
+| `l` | L | what lies ahead, without walking there |
+| `v` | V | elevation profile |
+| `k` | K | water in the area |
+| `u` | U | landmarks: stations, airports, bridges |
+| `r <km>` | R | places within that many kilometres |
+| `t <place>` | Ctrl+T | what lies between here and there |
+| `f <place>` | Ctrl+F | how far is it to |
+| `b <name>` | Ctrl+B | follow a border, a river or a road |
+| `n` | N | neighbouring countries with border lengths |
+| `g <country>` | Ctrl+G | go to a country |
+| `p <place>` | Ctrl+P | go to a place |
+| `m <name>` | Ctrl+M | set a bookmark |
+| `j <name>` | Ctrl+J | go to a bookmark |
+| `J` | Bookmarks menu | list bookmarks |
+| `H` | Ctrl+H | where have I been |
+| `o` | Data menu | which areas lack fine data, and how to get it |
+| `D` | Data menu | what is installed |
+| `I` | Data menu | inspect this point, layer by layer |
+| `h` / `x` | Ctrl+Shift+P, Ctrl+Q | help / quit |
+
+A test compares this table against the commands the console actually
+accepts, in both directions. It was written because the table had gone
+four commands out of date, one of them the transect the section above is
+organised around.
 
 ## Layout
 
 ```
 src/accessibleatlas/
 ├── paths.py          where data lives
-├── data/             elevation, places, water, sources
-├── core/             geo, navigate
-└── ui/               phrasing, explorer, doctor
+├── data/             elevation, places, water, transport, sources, fetch
+├── core/             geo, navigate, scale
+└── ui/               phrasing, session, explorer, gui, doctor
 ```
 
 | Module | Job | Depends on |
@@ -190,27 +239,44 @@ src/accessibleatlas/
 | `data.elevation` | elevation, two layers with fallback | nothing |
 | `data.places` | place names: load, filter, search | nothing |
 | `data.water` | rivers, lakes, seas | nothing |
+| `data.transport` | roads and railways, where fetched | nothing |
 | `data.sources` | provenance, coverage, updates | data layer |
+| `data.fetch` | downloading, the only thing that goes online | data.sources |
 | `core.geo` | query everything, return pure data | data layer |
+| `core.scale` | what a step size decides | data layer |
 | `core.navigate` | history, bookmarks, looking, areas | core.geo |
 | `ui.phrasing` | what to say and how briefly | core |
 | `ui.session` | exploration state, interface-independent | core, ui.phrasing |
 | `ui.explorer` | console interface | ui.session |
 | `ui.gui` | wxPython interface | ui.session |
+| `ui.doctor` | what is installed, and what answered here | core, data |
 
-Network code exists only in `scripts/fetch_data.py` and
-`data.sources`. The whole query side is network-free, so offline
-operation is a property rather than a promise. A test enforces this.
+Network code exists only in `data.fetch` and `data.sources`. The whole
+query side is network-free, so offline operation is a property rather
+than a promise. A test enforces this.
+
+`core.scale` is the one place that answers what a step size means. The
+step size is not only how far an arrow key takes you: it decides which
+settlements are worth naming, how far a landform has to rise to count,
+and which road classes are not noise. Those three ladders live with the
+data they belong to, and this module reads them together, so both
+interfaces build their query and their explanation of that query from
+the same table.
+
+`ui.session` holds everything both interfaces need, and both use it. It
+contains no widgets and no printing, which means it is testable without
+wxPython installed. `ui.explorer` and `ui.gui` are key maps and widgets
+over it and nothing else; a test asserts that neither keeps a position,
+a step ladder or a history of its own, because for a while the console
+kept all three and the two interfaces answered the same question
+differently.
 
 `ui.phrasing` is meant to be rewritten. That is where the real design
 work sits (which three of forty places do you name?), while the layers
 below stay stable. Every user-facing string lives there, including
-dialog prompts, so rewording or translating happens in one place.
-
-`ui.session` holds the state both interfaces need. It contains no
-widgets and no printing, which means it is testable without wxPython
-installed and a third interface would start from working logic rather
-than copied code.
+dialog prompts and the console help, so rewording or translating happens
+in one place. A test asserts that neither interface phrases anything
+itself.
 
 ## Data sources
 
@@ -334,6 +400,21 @@ the map hears only silence, and silence sounds exactly like emptiness.
 
 **Elevation resolution.** See above.
 
+**Its own thresholds.** Ctrl+Y explains the line you just heard: which
+settlement was named and how many closer ones the scale left out, which
+layer answered for height and whether a 90 m tile exists here, why a
+section is absent. Ctrl+K states the same rules ahead of time, as what
+this scale shows. The rules were always there, in three tables in three
+files, applied silently. The only way to learn them was to read this
+file, once, before you had anything to attach them to.
+
+**Where the data runs out.** The Data menu says what is installed,
+which areas you have crossed that have only the coarse layer along with
+the command to fix it, and this point layer by layer. The last of those
+is what `atlas-doctor` has always printed; it needed wiring in, because
+an inspection tool you have to quit the program to reach is one you use
+after giving up rather than while wondering.
+
 ## Place filtering
 
 GeoNames' `fclass=P` holds not just settlements but city districts and
@@ -414,6 +495,12 @@ fetch script uses HTTP for GeoNames.
 **This is geodata, not maps.** Coordinates, polygons and elevation
 numbers. Nothing is drawn, so there is nothing to show a sighted person
 or export as an image. That would be a separate layer.
+
+**The explanation costs a query.** Ctrl+Y asks how many places there
+would have been without the population threshold, which costs about as
+much as the answer did. That is why it is a key you press rather than
+something carried on every step: a movement has to stay under the point
+where a pause becomes a question.
 
 ## Contributing
 

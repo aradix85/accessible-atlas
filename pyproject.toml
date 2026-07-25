@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "accessible-atlas"
-version = "0.2.0b1"
+version = "0.2.0b2"
 description = "A keyboard-driven world atlas for screen reader users"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -75,6 +75,7 @@ Changelog = "https://github.com/aradix85/accessible-atlas/blob/main/CHANGELOG.md
 [project.scripts]
 atlas = "accessibleatlas.ui.explorer:main"
 atlas-doctor = "accessibleatlas.ui.doctor:main"
+atlas-data = "accessibleatlas.data.fetch:main"
 
 [project.gui-scripts]
 # gui-scripts rather than scripts: on Windows this launches without a

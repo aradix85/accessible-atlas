@@ -73,7 +73,7 @@ jobs:
 
       - name: Fetch data
         if: steps.cache-data.outputs.cache-hit != 'true'
-        run: python scripts/fetch_data.py --minimal
+        run: python -m accessibleatlas.data.fetch --minimal
 
       - name: Tests
         run: pytest -m "not slow" --cov --cov-report=xml

@@ -47,11 +47,12 @@ ID_BASE = 4000
     ID_STEP_UP, ID_STEP_DOWN, ID_BACK, ID_FORWARD,
     ID_DETAILS, ID_LOOK, ID_PROFILE, ID_WATER, ID_WITHIN,
     ID_NEIGHBOURS, ID_GOTO_COUNTRY, ID_GOTO_PLACE, ID_DISTANCE,
-    ID_FOLLOW_BORDER, ID_BOOKMARK_SET, ID_BOOKMARK_GO,
+    ID_FOLLOW, ID_BOOKMARK_SET, ID_BOOKMARK_GO,
     ID_BOOKMARK_LIST, ID_HISTORY, ID_FOCUS_MAP, ID_FOCUS_LIST,
     ID_FOCUS_DETAILS, ID_SAY_POSITION, ID_TRAVEL_TO, ID_CLEAR,
     ID_TRANSECT, ID_ZOOM_IN, ID_LANDMARKS, ID_COMMANDS, ID_COVERAGE,
-) = range(ID_BASE, ID_BASE + 37)
+    ID_WHY, ID_SCALE, ID_DATA_STATUS, ID_INSPECT,
+) = range(ID_BASE, ID_BASE + 41)
 
 MENU_DIRECTIONS = {
     ID_NORTH: 0.0, ID_NORTHEAST: 45.0, ID_EAST: 90.0,
@@ -126,6 +127,20 @@ class AtlasFrame(wx.Frame if wx else object):  # type: ignore[misc]
         panel.SetSizer(outer)
 
     def _build_menu(self) -> None:
+        """The menu bar is the model.
+
+        Six menus, and the middle three are the three questions the tool
+        is built around, in order: where am I, what is around me, how
+        does this connect. The README has always described the tool that
+        way; the menus used to be Move, Look, Go, Bookmarks, View, which
+        is a different model, so the explanation and the interface
+        taught two shapes of the same thing.
+
+        A new layer joins an existing question rather than adding a
+        menu. That is the rule that keeps the shortcut list from growing
+        with every source until the tool becomes the thing it was meant
+        to replace.
+        """
         bar = wx.MenuBar()
 
         move = wx.Menu()
@@ -140,54 +155,63 @@ class AtlasFrame(wx.Frame if wx else object):  # type: ignore[misc]
         move.AppendSeparator()
         move.Append(ID_STEP_UP, "&Larger step\tCtrl+Up")
         move.Append(ID_STEP_DOWN, "S&maller step\tCtrl+Down")
+        move.Append(ID_ZOOM_IN, "Zoom &in or out\tCtrl+Enter")
         move.AppendSeparator()
         move.Append(ID_BACK, "Go &back\tAlt+Left")
         move.Append(ID_FORWARD, "Go &forward\tAlt+Right")
         bar.Append(move, "&Move")
 
-        look = wx.Menu()
-        look.Append(ID_DETAILS, "&Full description\tCtrl+D")
-        look.Append(ID_LOOK, "&Look ahead\tL")
-        look.Append(ID_PROFILE, "Elevation &profile\tV")
-        look.Append(ID_WATER, "&Water nearby\tK")
-        look.Append(ID_LANDMARKS, "Landmarks nearby\tU")
-        look.Append(ID_WITHIN, "Places within &radius...\tR")
-        look.Append(ID_NEIGHBOURS, "&Neighbouring countries\tN")
-        look.AppendSeparator()
-        look.Append(ID_ZOOM_IN, "Zoom &in or out\tCtrl+Enter")
-        bar.Append(look, "&Look")
+        here = wx.Menu()
+        here.Append(ID_SAY_POSITION, "Say &position\tCtrl+Space")
+        here.Append(ID_DETAILS, "&Full description\tCtrl+D")
+        here.AppendSeparator()
+        here.Append(ID_WHY, "&Why this answer\tCtrl+Y")
+        here.Append(ID_SCALE, "What this &scale shows\tCtrl+K")
+        bar.Append(here, "&Where am I")
+
+        around = wx.Menu()
+        around.Append(ID_LOOK, "&Look ahead\tL")
+        around.Append(ID_PROFILE, "Elevation &profile\tV")
+        around.Append(ID_WATER, "&Water nearby\tK")
+        around.Append(ID_LANDMARKS, "La&ndmarks nearby\tU")
+        around.Append(ID_WITHIN, "Places within &radius...\tR")
+        bar.Append(around, "What is &around me")
+
+        connect = wx.Menu()
+        connect.Append(ID_TRANSECT, "What lies &in between...\tCtrl+T")
+        connect.Append(ID_DISTANCE, "&Distance to place...\tCtrl+F")
+        # Border, river or road: one verb, and the list says which is
+        # which. It was border-only for as long as the list was.
+        connect.Append(ID_FOLLOW, "&Follow a line...\tCtrl+B")
+        connect.Append(ID_NEIGHBOURS, "&Neighbouring countries\tN")
+        bar.Append(connect, "How does this &connect")
 
         go = wx.Menu()
         go.Append(ID_GOTO_COUNTRY, "Go to &country...\tCtrl+G")
         go.Append(ID_GOTO_PLACE, "Go to &place...\tCtrl+P")
-        go.Append(ID_DISTANCE, "&Distance to place...\tCtrl+F")
-        # Ctrl+I for "in between": Ctrl+T, which would match the console
-        # key, is taken by travel-to-selection.
-        go.Append(ID_TRANSECT, "What lies &in between...\tCtrl+I")
-        go.Append(ID_FOLLOW_BORDER, "Follow &border...\tCtrl+B")
+        go.AppendSeparator()
+        go.Append(ID_BOOKMARK_SET, "&Set bookmark...\tCtrl+M")
+        go.Append(ID_BOOKMARK_GO, "&Go to bookmark...\tCtrl+J")
+        go.Append(ID_BOOKMARK_LIST, "&List bookmarks")
+        go.Append(ID_HISTORY, "Where have I &been\tCtrl+H")
         bar.Append(go, "&Go")
 
-        marks = wx.Menu()
-        marks.Append(ID_BOOKMARK_SET, "&Set bookmark...\tCtrl+M")
-        marks.Append(ID_BOOKMARK_GO, "&Go to bookmark...\tCtrl+J")
-        marks.Append(ID_BOOKMARK_LIST, "&List bookmarks")
-        marks.AppendSeparator()
-        marks.Append(ID_HISTORY, "Where have I &been\tCtrl+H")
-        bar.Append(marks, "&Bookmarks")
+        data = wx.Menu()
+        data.Append(ID_DATA_STATUS, "What is &installed")
+        data.Append(ID_COVERAGE, "&Coverage of where I have been")
+        data.Append(ID_INSPECT, "Inspect this &point, layer by layer")
+        bar.Append(data, "&Data")
 
         view = wx.Menu()
-        view.Append(ID_COVERAGE,
-                    "Data &coverage of where I have been")
         view.Append(ID_COMMANDS, "All &commands...\tCtrl+Shift+P")
-        view.AppendSeparator()
-        view.Append(ID_SAY_POSITION, "Say &position\tCtrl+Space")
-        view.Append(ID_TRAVEL_TO, "&Travel to selected observation\tCtrl+T")
+        view.Append(ID_TRAVEL_TO,
+                    "&Travel to selected observation\tCtrl+Shift+T")
         view.AppendSeparator()
         view.Append(ID_FOCUS_MAP, "Focus &map\tF6")
         view.Append(ID_FOCUS_LIST, "Focus &observations\tF7")
         view.Append(ID_FOCUS_DETAILS, "Focus &details\tF8")
         view.AppendSeparator()
-        view.Append(ID_CLEAR, "&Clear observations")
+        view.Append(ID_CLEAR, "C&lear observations")
         bar.Append(view, "&View")
 
         help_menu = wx.Menu()
@@ -207,6 +231,8 @@ class AtlasFrame(wx.Frame if wx else object):  # type: ignore[misc]
             ID_BACK: lambda _e: self.go_back(),
             ID_FORWARD: lambda _e: self.go_forward(),
             ID_DETAILS: lambda _e: self.show_details(),
+            ID_WHY: lambda _e: self.run_lines(self.session.why),
+            ID_SCALE: lambda _e: self.run_lines(self.session.scale_report),
             ID_LOOK: lambda _e: self.run_lines(self.session.look_ahead),
             ID_PROFILE: lambda _e: self.run_lines(self.session.profile),
             ID_WATER: lambda _e: self.run_observations(self.session.water),
@@ -220,7 +246,7 @@ class AtlasFrame(wx.Frame if wx else object):  # type: ignore[misc]
             ID_GOTO_PLACE: lambda _e: self.ask_place(),
             ID_DISTANCE: lambda _e: self.ask_distance(),
             ID_TRANSECT: lambda _e: self.ask_transect(),
-            ID_FOLLOW_BORDER: lambda _e: self.ask_border(),
+            ID_FOLLOW: lambda _e: self.ask_follow(),
             ID_BOOKMARK_SET: lambda _e: self.ask_bookmark_name(),
             ID_BOOKMARK_GO: lambda _e: self.ask_bookmark(),
             ID_BOOKMARK_LIST: lambda _e: self.run_lines(
@@ -229,6 +255,10 @@ class AtlasFrame(wx.Frame if wx else object):  # type: ignore[misc]
             ID_COMMANDS: lambda _e: self.show_commands(),
             ID_COVERAGE: lambda _e: self.run_observations(
                 self.session.coverage_report),
+            ID_DATA_STATUS: lambda _e: self.run_lines(
+                self.session.data_status),
+            ID_INSPECT: lambda _e: self.run_lines(
+                self.session.inspect_point),
             ID_SAY_POSITION: lambda _e: self.say_position(),
             ID_TRAVEL_TO: lambda _e: self.travel_to_selection(),
             ID_FOCUS_MAP: lambda _e: self.map_view.SetFocus(),
@@ -467,16 +497,25 @@ class AtlasFrame(wx.Frame if wx else object):  # type: ignore[misc]
             return
         self.run_observations(lambda: self.session.within(radius))
 
-    def ask_border(self) -> None:
-        options = self.session.border_options()
+    def ask_follow(self) -> None:
+        """Offer everything followable from here, not only borders.
+
+        The list used to hold neighbouring countries and nothing else,
+        which is why following a river was unreachable however well it
+        worked underneath. The kind is in the label, so a river and a
+        border are told apart by ear rather than by knowing.
+        """
+        options = self.session.follow_options()
         if not options:
-            self.observe(phrasing.MESSAGES["no_borders"])
+            self.observe(phrasing.MESSAGES["no_follow"])
             return
-        index = self._choose(*phrasing.PROMPTS["follow_border"], options)
+        labels = [phrasing.follow_option_label(name, kind)
+                  for name, kind in options]
+        index = self._choose(*phrasing.PROMPTS["follow"], labels)
         if index is None:
             return
         self.run_observations(
-            lambda: self.session.follow_border(options[index]))
+            lambda: self.session.follow(options[index][0]))
 
     def ask_bookmark_name(self) -> None:
         name = self._ask(*phrasing.PROMPTS["bookmark_name"])

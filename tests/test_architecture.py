@@ -23,14 +23,20 @@ class TestLayering:
 
     def test_query_side_has_no_network_code(self):
         """Offline operation must be a property, not a promise."""
+        # data/fetch.py is deliberately absent: downloading is the one
+        # thing that goes online, which is why it is one module and not
+        # a capability spread through the query side.
         offline = [
             SRC / "core" / "geo.py",
             SRC / "core" / "navigate.py",
+            SRC / "core" / "scale.py",
             SRC / "data" / "elevation.py",
             SRC / "data" / "places.py",
             SRC / "data" / "water.py",
             SRC / "ui" / "phrasing.py",
+            SRC / "ui" / "session.py",
             SRC / "ui" / "explorer.py",
+            SRC / "ui" / "gui.py",
         ]
         for path in offline:
             text = path.read_text()
@@ -50,7 +56,7 @@ class TestLayering:
                     f"data/{name} depends on {forbidden}"
 
     def test_core_does_not_import_ui(self):
-        for name in ("geo.py", "navigate.py"):
+        for name in ("geo.py", "navigate.py", "scale.py"):
             text = (SRC / "core" / name).read_text()
             assert "from accessibleatlas.ui" not in text
 

@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import pytest
 
-from accessibleatlas.core import navigate as nav
-from accessibleatlas.ui import explorer
+from accessibleatlas.core.navigate import Bookmarks
+from accessibleatlas.ui import explorer, session
 
 
 @pytest.fixture
@@ -29,41 +29,41 @@ def spoken(app) -> str:
 class TestMovement:
 
     def test_north_raises_latitude(self, app):
-        start = app.lat
+        start = app.session.lat
         app.handle("w")
-        assert app.lat > start
+        assert app.session.lat > start
 
     def test_south_lowers_latitude(self, app):
-        start = app.lat
+        start = app.session.lat
         app.handle("s")
-        assert app.lat < start
+        assert app.session.lat < start
 
     def test_east_raises_longitude(self, app):
-        start = app.lon
+        start = app.session.lon
         app.handle("d")
-        assert app.lon > start
+        assert app.session.lon > start
 
     def test_west_lowers_longitude(self, app):
-        start = app.lon
+        start = app.session.lon
         app.handle("a")
-        assert app.lon < start
+        assert app.session.lon < start
 
     def test_diagonals(self, app):
-        lat, lon = app.lat, app.lon
+        lat, lon = app.session.lat, app.session.lon
         app.handle("e")                       # northeast
-        assert app.lat > lat and app.lon > lon
+        assert app.session.lat > lat and app.session.lon > lon
 
     def test_eight_directions_available(self):
         assert len(explorer.MOVEMENT_KEYS) == 8
 
     def test_east_west_reversible(self, app):
         """The drift bug must not return through the UI."""
-        lat, lon = app.lat, app.lon
+        lat, lon = app.session.lat, app.session.lon
         for _ in range(20):
             app.handle("d")
             app.handle("a")
-        assert abs(app.lat - lat) < 1e-9
-        assert abs(app.lon - lon) < 1e-9
+        assert abs(app.session.lat - lat) < 1e-9
+        assert abs(app.session.lon - lon) < 1e-9
 
     def test_movement_produces_one_line(self, app):
         """While moving you want brief, not a whole block."""
@@ -73,31 +73,31 @@ class TestMovement:
     def test_position_stays_valid(self, app):
         for command in ["w"] * 60 + ["d"] * 60:
             app.handle(command)
-        assert -90 <= app.lat <= 90
-        assert -180 <= app.lon <= 180
+        assert -90 <= app.session.lat <= 90
+        assert -180 <= app.session.lon <= 180
 
 
 class TestStepSize:
 
     def test_plus_increases(self, app):
-        start = app.step
+        start = app.session.step
         app.handle("+")
-        assert app.step > start
+        assert app.session.step > start
 
     def test_minus_decreases(self, app):
         app.handle("+")
         app.handle("+")
-        start = app.step
+        start = app.session.step
         app.handle("-")
-        assert app.step < start
+        assert app.session.step < start
 
     def test_clamped_at_the_edges(self, app):
         for _ in range(30):
             app.handle("+")
-        assert app.step == max(explorer.STEPS)
+        assert app.session.step == max(session.STEPS)
         for _ in range(30):
             app.handle("-")
-        assert app.step == min(explorer.STEPS)
+        assert app.session.step == min(session.STEPS)
 
     def test_edge_is_announced(self, app):
         for _ in range(30):
@@ -107,28 +107,28 @@ class TestStepSize:
         assert "smallest" in spoken(app).lower()
 
     def test_min_pop_follows_the_step(self, app):
-        small = app.min_pop
+        small = app.session.min_pop
         for _ in range(5):
             app.handle("+")
-        assert app.min_pop > small
+        assert app.session.min_pop > small
 
 
 class TestHistoryAndBookmarks:
 
     def test_back_after_moving(self, app):
-        lat, lon = app.lat, app.lon
+        lat, lon = app.session.lat, app.session.lon
         app.handle("d")
         app.handle(",")
-        assert abs(app.lat - lat) < 1e-6
-        assert abs(app.lon - lon) < 1e-6
+        assert abs(app.session.lat - lat) < 1e-6
+        assert abs(app.session.lon - lon) < 1e-6
 
     def test_forward_after_back(self, app):
         app.handle("d")
-        lat, lon = app.lat, app.lon
+        lat, lon = app.session.lat, app.session.lon
         app.handle(",")
         app.handle(".")
-        assert abs(app.lat - lat) < 1e-6
-        assert abs(app.lon - lon) < 1e-6
+        assert abs(app.session.lat - lat) < 1e-6
+        assert abs(app.session.lon - lon) < 1e-6
 
     def test_back_at_the_start(self, app):
         app.output.clear()
@@ -143,17 +143,17 @@ class TestHistoryAndBookmarks:
         assert "visited" in spoken(app).lower()
 
     def test_bookmark_round_trip(self, app, tmp_path):
-        app.bookmarks = nav.Bookmarks(tmp_path / "bm.json")
+        app.session.bookmarks = Bookmarks(tmp_path / "bm.json")
         app.handle("m here")
-        lat, lon = app.lat, app.lon
+        lat, lon = app.session.lat, app.session.lon
         app.handle("d")
         app.handle("d")
         app.handle("j here")
-        assert abs(app.lat - lat) < 1e-6
-        assert abs(app.lon - lon) < 1e-6
+        assert abs(app.session.lat - lat) < 1e-6
+        assert abs(app.session.lon - lon) < 1e-6
 
     def test_bookmark_without_name(self, app, tmp_path):
-        app.bookmarks = nav.Bookmarks(tmp_path / "bm.json")
+        app.session.bookmarks = Bookmarks(tmp_path / "bm.json")
         app.output.clear()
         app.handle("m")
         assert "name" in spoken(app).lower()
@@ -163,24 +163,24 @@ class TestJumping:
 
     def test_to_country(self, app):
         app.handle("g Ukraine")
-        assert 44 < app.lat < 53
-        assert 22 < app.lon < 41
+        assert 44 < app.session.lat < 53
+        assert 22 < app.session.lon < 41
 
     def test_to_unknown_country(self, app):
-        lat = app.lat
+        lat = app.session.lat
         app.handle("g Atlantis")
-        assert app.lat == lat
+        assert app.session.lat == lat
         assert "not found" in spoken(app).lower()
 
     def test_to_place(self, app):
         app.handle("p Kharkiv")
-        assert 49 < app.lat < 51
-        assert 35 < app.lon < 37
+        assert 49 < app.session.lat < 51
+        assert 35 < app.session.lon < 37
 
     def test_to_unknown_place(self, app):
-        lat = app.lat
+        lat = app.session.lat
         app.handle("p qzxwvbnm")
-        assert app.lat == lat
+        assert app.session.lat == lat
         assert "not found" in spoken(app).lower()
 
     def test_jumping_describes_the_new_spot(self, app):
@@ -215,9 +215,9 @@ class TestCommands:
         assert "unknown" in spoken(app).lower()
 
     def test_uppercase_movement_works(self, app):
-        start = app.lat
+        start = app.session.lat
         app.handle("W")
-        assert app.lat > start
+        assert app.session.lat > start
 
     def test_neighbours(self, app):
         app.handle("g Ukraine")
@@ -228,7 +228,7 @@ class TestCommands:
         assert "Poland" in text
 
     def test_neighbours_at_sea(self, app):
-        app.lat, app.lon = 54.5, 3.5
+        app.session.lat, app.session.lon = 54.5, 3.5
         app.handle("n")
         assert "not in a country" in spoken(app).lower()
 
@@ -254,17 +254,17 @@ class TestCommands:
         assert "not found" in spoken(app).lower()
 
     def test_radius(self, app):
-        app.lat, app.lon = 52.10, 5.80
+        app.session.lat, app.session.lon = 52.10, 5.80
         app.output.clear()
         app.handle("r 30")
         assert "kilometres" in spoken(app).lower()
 
     def test_water(self, app):
-        app.lat, app.lon = 52.10, 5.80
+        app.session.lat, app.session.lon = 52.10, 5.80
         app.output.clear()
         app.handle("k")
         text = spoken(app).lower()
-        assert "river" in text or "not downloaded" in text \
+        assert "river" in text or "not installed" in text \
             or "no water" in text
 
     def test_follow_border(self, app):
@@ -274,12 +274,11 @@ class TestCommands:
         text = spoken(app)
         assert "Kharkiv" in text or "Sumy" in text
 
-    def test_follow_border_without_one(self, app):
+    def test_follow_nothing_by_that_name(self, app):
         app.handle("g Netherlands")
         app.output.clear()
         app.handle("b Australia")
-        text = spoken(app).lower()
-        assert "no border" in text or "not found" in text
+        assert "nothing to follow" in spoken(app).lower()
 
     def test_bare_argument_command_prompts(self, app):
         app.output.clear()

@@ -138,14 +138,20 @@ class TestSearching:
         hits = state.find_places("Kharkiv")
         assert hits
 
-    def test_border_options(self):
+    def test_follow_options_include_borders(self):
         state = session.Session(52.10, 5.80)
-        options = state.border_options()
-        assert "Germany" in options
+        assert "Germany" in [name for name, _ in state.follow_options()]
 
-    def test_border_options_at_sea(self):
+    def test_follow_options_carry_a_kind(self):
+        """A river and a border have to be told apart by ear."""
+        state = session.Session(52.10, 5.80)
+        kinds = {kind for _, kind in state.follow_options()}
+        assert "border" in kinds
+
+    def test_follow_options_at_sea(self):
         state = session.Session(54.5, 3.5)
-        assert state.border_options() == []
+        assert all(kind != "border"
+                   for _, kind in state.follow_options())
 
     def test_distance_to_place(self):
         state = session.Session(52.0705, 4.3007)

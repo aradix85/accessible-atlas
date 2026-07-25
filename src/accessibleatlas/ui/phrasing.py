@@ -12,8 +12,10 @@ sentence costs time.
 from __future__ import annotations
 
 import itertools
+from dataclasses import dataclass, field
 
 from accessibleatlas.core.geo import NearbyPlace, PointDescription
+from accessibleatlas.core.scale import Scale
 
 # A braille display is typically 40 or 80 cells. Movement lines should
 # fit without scrolling.
@@ -148,6 +150,105 @@ def line_place(place: NearbyPlace) -> str:
             f"{place.bearing.compass}{suffix}")
 
 
+# One line per thing found. These used to be built in session.py, which
+# meant half the wording lived outside the file that claims to hold all
+# of it, and the console and the interface phrased the same finding two
+# ways.
+
+def line_water(feature) -> str:
+    if feature.contains:
+        return f"{feature.name} ({feature.kind}), you are in it"
+    return (f"{feature.name} ({feature.kind}), "
+            f"{format_distance(feature.distance_m)} "
+            f"to the {feature.compass}")
+
+
+def line_landmark(item) -> str:
+    return (f"{item.name} ({item.label}), "
+            f"{format_distance(item.distance_m)} to the {item.compass}")
+
+
+def line_within(place) -> str:
+    population = format_population(place.population)
+    suffix = f", {population} inhabitants" if population else ""
+    return (f"{place.name}, {format_distance(place.distance_m)} "
+            f"{place.compass}{suffix}")
+
+
+def line_follow_point(index: int, region: str, place: str | None,
+                      distance_m: float | None, compass: str | None,
+                      new_region: bool) -> str:
+    line = f"{index}. {region}"
+    if place and distance_m is not None:
+        line += f" - {place} {format_distance(distance_m)} {compass}"
+    if new_region:
+        line += "   [new region]"
+    return line
+
+
+def heading_within(radius_km: float) -> str:
+    return f"Within {radius_km:.0f} kilometres, largest first:"
+
+
+def no_places_within(radius_km: float) -> str:
+    return f"No places within {radius_km:.0f} kilometres."
+
+
+def heading_follow(label: str, points: int) -> str:
+    return f"{label}, {points} points:"
+
+
+def follow_label_border(country: str, neighbour: str) -> str:
+    return f"Border {country} - {neighbour}"
+
+
+def follow_label_water(label: str) -> str:
+    return f"Along the {label}"
+
+
+def follow_label_way(label: str) -> str:
+    return f"Along {label}, longest stretches"
+
+
+def follow_option_label(name: str, kind: str) -> str:
+    """One line in the "what shall I follow" list."""
+    return f"{name} ({kind})"
+
+
+def nothing_to_follow(name: str, country: str | None) -> str:
+    return (f"Nothing to follow called {name}: not a neighbour of "
+            f"{country or 'here'}, and no river, road or railway by "
+            f"that name.")
+
+
+def block_choices(labels: list[str]) -> list[str]:
+    """A numbered list to pick from, for the console.
+
+    The graphical interface gets a choice dialog, where the screen
+    reader arrows through the options. A console has no such control, so
+    the options are numbered and read out, which is the same offer in
+    the medium available. What matters is that both ask.
+    """
+    return [PROMPTS["choose_place"][0]] + [
+        f"  {index}. {label}" for index, label in enumerate(labels, 1)]
+
+
+def step_at_edge(edge: str) -> str:
+    return f"Step size already at its {edge}."
+
+
+def bookmark_set(name: str) -> str:
+    return f"Bookmark '{name}' set."
+
+
+def zoomed_in(town: str, step_m: float) -> str:
+    return f"Into {town}. {step_status(step_m)}"
+
+
+def zoomed_out(step_m: float) -> str:
+    return f"Back out. {step_status(step_m)}"
+
+
 
 def line_change(previous: PointDescription,
                 current: PointDescription) -> str:
@@ -238,12 +339,12 @@ def block_coverage(thin_regions: set[str], countries: set[str],
     if ordered:
         names = " ".join(f'"{country}"' for country in ordered)
         lines.append("Fine elevation, 90 m:")
-        lines.append(f"  python scripts/fetch_data.py --dem {names}")
+        lines.append(f"  atlas-data --dem {names}")
     missing = [c for c in ordered if c.lower() not in have_transport]
     if missing:
         slugs = " ".join(f"europe/{c.lower()}" for c in missing)
         lines.append("Roads and railways:")
-        lines.append(f"  python scripts/fetch_data.py --osm {slugs}")
+        lines.append(f"  atlas-data --osm {slugs}")
         lines.append("  Outside Europe the region path differs; see "
                      "download.geofabrik.de.")
     return lines
@@ -501,6 +602,19 @@ def block_transect(result: dict, origin: str, destination: str
 
 # --------------------------------------------------------------- blocks
 
+def working(action: str, direction: str) -> str:
+    """Said before slow work starts.
+
+    Looking ahead walks forty points and takes a moment. With a screen
+    reader an unexplained silence is indistinguishable from a program
+    that has stopped, so the wait gets a sentence. Only the console can
+    use this: a wx handler does not repaint until it returns, so there
+    the announcement would arrive with the answer it was meant to
+    precede.
+    """
+    return f"{action} {direction}..."
+
+
 def block_look(observations: list, direction: str,
                up_to_m: float) -> list[str]:
     """What you encounter in a direction, without walking there."""
@@ -561,6 +675,200 @@ def block_neighbours(country: str, neighbours: list) -> list[str]:
     return lines
 
 
+# ---------------------------------------------------------------- scale
+
+# Road classes in the order they are worth naming, with the words a
+# reader uses rather than the OpenStreetMap tag. "trunk" means nothing
+# out loud.
+WAY_CLASS_NAMES = [
+    ("motorway", "motorways"),
+    ("trunk", "trunk roads"),
+    ("primary", "main roads"),
+    ("secondary", "secondary roads"),
+    ("tertiary", "minor roads"),
+    ("rail", "railways"),
+    ("light_rail", "light rail"),
+    ("subway", "metro"),
+]
+
+
+def format_way_classes(classes: frozenset[str] | None) -> str:
+    """Road and rail classes in words, not tags."""
+    if classes is None:
+        return "every road and railway"
+    named = [words for tag, words in WAY_CLASS_NAMES if tag in classes]
+    if not named:
+        return "no roads or railways"
+    if len(named) == 1:
+        return named[0]
+    return ", ".join(named[:-1]) + " and " + named[-1]
+
+
+def format_min_pop(minimum: int) -> str:
+    if minimum == 0:
+        return "every settlement, down to hamlets"
+    # Spoken, not printed: a thousands separator is a gamble on how the
+    # reader pronounces it, and format_population already says the
+    # number the way a person would.
+    return f"settlements above {format_population(minimum)} inhabitants"
+
+
+def block_scale(scale: Scale) -> list[str]:
+    """What this step size shows, as four statements.
+
+    The step size sets these four thresholds at once, and until you can
+    hear them the tool's silences are unreadable: a village you know is
+    there goes unnamed and nothing says it was a choice.
+    """
+    lines = [f"At a step of {format_distance(scale.step_m)}:"]
+    lines.append(f"  Places: {format_min_pop(scale.min_pop)}.")
+    if scale.relief_rise_m:
+        lines.append(f"  Relief: landforms rising "
+                     f"{scale.relief_rise_m} metres above you.")
+    else:
+        lines.append("  Relief: any named landform.")
+    lines.append(f"  Roads: {format_way_classes(scale.way_classes)}.")
+    return lines
+
+
+def line_step_change(new: Scale, old: Scale) -> str:
+    """One line for a step change: the size, and what it changed.
+
+    "Step: 10 kilometres" says nothing about why the answers are now
+    different. What actually moved is the threshold, so that is what is
+    said.
+    """
+    parts = [f"Step {format_distance(new.step_m)}"]
+    if new.min_pop != old.min_pop:
+        parts.append(format_min_pop(new.min_pop))
+    if new.relief_rise_m != old.relief_rise_m and new.relief_rise_m:
+        parts.append(f"relief from {new.relief_rise_m} metres")
+    if new.way_classes != old.way_classes:
+        parts.append(format_way_classes(new.way_classes))
+    return " - ".join(parts)
+
+
+# ---------------------------------------------------------- explanation
+
+@dataclass
+class Explanation:
+    """The facts behind the last answer.
+
+    Filled in by the session, worded here. Everything in it is a choice
+    the tool made silently: which of the places within reach earned the
+    one slot in the line, which layer answered for height, why a section
+    is missing. A sighted reader sees an empty patch of map and knows
+    the difference between nothing there and nothing recorded. Read
+    aloud, both are silence, and the only way out is to be able to ask.
+    """
+
+    scale: Scale
+    named_place: str | None = None
+    closer_unnamed: int = 0
+    places_source: str | None = None
+    elevation_m: float | None = None
+    elevation_source: str | None = None
+    elevation_resolution: str | None = None
+    elevation_caveat: str | None = None
+    world_layer: str | None = None
+    tile: str | None = None
+    tile_present: bool = False
+    places_installed: bool = True
+    landmark_count: int = 0
+    transport_regions: list[str] = field(default_factory=list)
+    way_count: int = 0
+    inside_town: str | None = None
+    town_name: str | None = None
+    town_distance_m: float | None = None
+    district_reach_m: float | None = None
+    district_count: int = 0
+    island_count: int = 0
+    islands_suppressed: bool = False
+    coverage_warning: str | None = None
+
+
+def block_why(why: Explanation) -> list[str]:
+    """Why the last answer said what it said.
+
+    One section per decision, and each one names the threshold that was
+    applied rather than only its effect. The point is not to justify the
+    answer but to make the rule visible, so the next silence is
+    readable without asking again.
+    """
+    heading = (f"Why this answer, at a step of "
+               f"{format_distance(why.scale.step_m)}:")
+    lines = [heading]
+    lines.extend(block_scale(why.scale)[1:])
+
+    if why.named_place:
+        line = f"  Named: {why.named_place}"
+        if why.closer_unnamed:
+            line += (f", with {why.closer_unnamed} settlement"
+                     f"{'s' if why.closer_unnamed > 1 else ''} closer "
+                     f"that this scale leaves out")
+        lines.append(line + ".")
+    elif why.places_source:
+        lines.append("  Named: no settlement qualified here.")
+    if why.places_source and why.places_source != "GeoNames":
+        lines.append(f"  Place names from {why.places_source}, the coarse "
+                     f"fallback: GeoNames is not installed.")
+
+    if why.elevation_m is None:
+        # Saying "elevation from no elevation data" is what happens when
+        # the source string is pasted into a sentence that assumed one.
+        if why.world_layer is None:
+            lines.append("  No elevation: the world layer is not "
+                         "installed, so nothing can answer for height.")
+        else:
+            lines.append("  No elevation at this point.")
+    else:
+        line = f"  Elevation from {why.elevation_source}"
+        if why.elevation_resolution:
+            line += f" at {why.elevation_resolution}"
+        lines.append(line + ".")
+        # Only worth saying when the world layer is what answered. It
+        # used to be said whenever a tile was absent, including when
+        # there was no height at all, which credited a layer that had
+        # not spoken.
+        if why.tile and not why.tile_present:
+            lines.append(f"  No 90 m tile here ({why.tile}), so the "
+                         f"world layer answered instead of Copernicus.")
+        if why.elevation_caveat:
+            lines.append(f"  Caveat: {why.elevation_caveat}")
+
+    if not why.transport_regions:
+        lines.append("  Roads and railways: nothing fetched, so this "
+                     "section is always absent rather than empty.")
+    elif not why.way_count:
+        lines.append(f"  Roads and railways: fetched for "
+                     f"{', '.join(why.transport_regions)}, none within "
+                     f"12 kilometres of this class.")
+
+    if why.district_count:
+        lines.append(f"  Districts of {why.inside_town}: "
+                     f"{why.district_count} shown.")
+    elif not why.places_installed:
+        lines.append("  No districts: they come from GeoNames, which is "
+                     "not installed.")
+    elif why.town_name and why.district_reach_m and why.town_distance_m:
+        lines.append(
+            f"  No districts: {why.town_name} is "
+            f"{format_distance(why.town_distance_m)} away and its "
+            f"districts are taken to reach "
+            f"{format_distance(why.district_reach_m)}, guessed from its "
+            f"population because GeoNames stores a town as a point.")
+
+    if why.islands_suppressed:
+        lines.append("  Islands left out: inside a town they are the "
+                     "wrong scale.")
+    elif why.island_count:
+        lines.append(f"  Islands: {why.island_count} within 40 kilometres.")
+
+    if why.coverage_warning:
+        lines.append(f"  {why.coverage_warning}")
+    return lines
+
+
 # ---------------------------------------------------------- interface
 
 # Every string a user sees lives here, including dialog prompts, so the
@@ -577,19 +885,108 @@ PROMPTS = {
     "bookmark_name": ("Name for this spot:", "Set bookmark"),
     "bookmark_go": ("Go to bookmark:", "Bookmarks"),
     "choose_place": ("Several matches:", "Choose a place"),
-    "follow_border": ("Follow the border with:", "Follow border"),
+    "follow": ("Follow which line?", "Follow a line"),
 }
 
 MESSAGES = {
     "not_a_number": "That is not a number.",
     "nothing_selected": "Nothing selected.",
+    "choose_number": "Number, or enter to cancel: ",
     "no_location": "That observation has no location.",
     "no_earlier": "No earlier place.",
     "no_later": "No later place.",
     "no_bookmarks": "No bookmarks yet.",
-    "no_borders": "No land borders from here.",
+    "no_follow": "Nothing to follow from here: no land border, no named "
+                 "river, no road fetched.",
     "cleared": "Observations cleared.",
+    "no_town": "No town nearby.",
+    "no_water_layer": "Water layers not installed.",
+    "no_water": "No water nearby.",
+    "no_landmarks": "Nothing to steer by nearby.",
+    "water_heading": "Water in the area:",
+    "landmark_heading": "Landmarks in the area:",
+    "not_in_a_country": "You are not in a country.",
+    "nowhere_yet": "Nowhere yet.",
+    "unknown_command": "Unknown command. Press h for help.",
+    "goodbye": "Goodbye.",
+    "greeting": "Atlas Explorer. Press h for help, x to quit.",
+    "greeting_keys": "Atlas Explorer. Arrow keys to move, h for help, "
+                     "x to quit.",
+    "bookmark_needs_name": "Give the bookmark a name.",
 }
+
+# The console asks for an argument when a command is given without one.
+# One table, used both to prompt and to explain, so a command cannot be
+# accepted without something to say about it. A missing entry here used
+# to be a crash: "t" was a known command with no prompt, and pressing it
+# on Windows ended the session with a traceback.
+ARGUMENT_HINTS = {
+    "g": ("country", "Give a country: g Ukraine"),
+    "p": ("place", "Give a place: p Kharkiv"),
+    "b": ("border, river or road", "Give a line to follow: b Rhine"),
+    "f": ("place", "Give a place: f Kharkiv"),
+    "m": ("bookmark name", "Give a name: m home"),
+    "j": ("bookmark", "Give a bookmark: j home"),
+    "r": ("radius in km", "Give a radius in kilometres: r 50"),
+    "t": ("place", "Give a place: t Basel"),
+}
+
+
+def argument_prompt(letter: str) -> str:
+    return f"{ARGUMENT_HINTS[letter][0]}? type and press enter:"
+
+
+def argument_hint(letter: str) -> str:
+    return ARGUMENT_HINTS[letter][1]
+
+
+# The console help, grouped by the three questions the tool is built
+# around, so the help and the menu bar teach the same model.
+HELP = [
+    "Moving:",
+    "  w a s d      north west south east",
+    "  q e z c      the four diagonals",
+    "  + and -      step size, 250 m to 1000 km",
+    "  , and .      back and forward through history",
+    "  i            zoom into a town, or back out again",
+    "",
+    "Where am I:",
+    "  enter        full description of this spot",
+    "  y            why this answer: the thresholds behind it",
+    "  S            what this step size shows",
+    "",
+    "What is around me:",
+    "  l            what lies ahead, without walking there",
+    "  v            elevation profile",
+    "  k            water in the area",
+    "  u            landmarks: stations, airports, bridges",
+    "  r <km>       places within that many kilometres",
+    "",
+    "How does this connect:",
+    "  t <place>    what lies between here and there",
+    "  f <place>    how far is it to",
+    "  b <name>     follow a border, a river or a road",
+    "  n            neighbouring countries with border length",
+    "",
+    "Going and remembering:",
+    "  g <country>  go to a country",
+    "  p <place>    go to a place",
+    "  m <name>     set a bookmark",
+    "  j <name>     go to a bookmark",
+    "  J            list all bookmarks",
+    "  H            where have I been",
+    "",
+    "Data:",
+    "  o            which areas lack fine data, and how to get it",
+    "  D            what is installed",
+    "  I            inspect this point, layer by layer",
+    "",
+    "  h  help        x  quit",
+]
+
+
+def block_help() -> list[str]:
+    return list(HELP)
 
 
 def country_not_found(name: str) -> str:

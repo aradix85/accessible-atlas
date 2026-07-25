@@ -17,9 +17,9 @@ if any, which platform, and what you expected to hear.
 
 ```
 git clone https://github.com/aradix85/accessible-atlas
-cd atlas-explorer
+cd accessible-atlas
 pip install -e ".[all,dev]"
-python scripts/fetch_data.py --minimal
+atlas-data --minimal
 pytest
 ```
 
@@ -34,6 +34,13 @@ pytest
 ```
 
 All three run in CI as well.
+
+`tests/test_architecture.py`, `tests/test_gui_structure.py` and
+`tests/test_parity.py` need neither the data nor geopandas, so they run
+on a fresh checkout. They compare lists that are kept by hand: the two
+interfaces against each other, the keys against the help, the help
+against the README. Every bug they were written for was drift rather
+than logic, including one that crashed the console on Windows.
 
 ## Design principles
 
@@ -61,7 +68,29 @@ sentence costs real time.
 
 **`ui/phrasing.py` is meant to be rewritten.** That is where the actual
 design work lives. Changes there are welcome and low risk. Every string a
-user sees lives there, including dialog prompts.
+user sees lives there, including dialog prompts and the console help,
+and a test asserts that neither interface phrases anything itself.
+
+**One session, two key maps.** `ui/session.py` holds everything both
+interfaces need. `ui/explorer.py` and `ui/gui.py` map keys and widgets
+onto it and own nothing else. This is the rule most easily broken by
+adding "just one thing" to whichever interface you happen to be in, and
+it stayed broken for a while: the console kept its own position, step
+ladder, history and wording, and the two answered the same question
+differently. Add a capability to `Session`, list it in `CAPABILITIES` in
+`tests/test_parity.py`, and wire both.
+
+**A step size is not a setting.** It decides which settlements are worth
+naming, how far a landform must rise to count, and which road classes
+are not noise. Those ladders live with their data and `core/scale.py`
+reads them together, so the answer and the explanation of the answer
+come from one table. If you add a threshold that varies with scale, it
+belongs there and in `Ctrl+Y`.
+
+**Anything the tool decides silently must be askable.** Filtering is not
+a detail. A sighted reader tells an empty map from an unmapped one at a
+glance; read aloud they are the same silence. `Ctrl+Y` exists to make
+the rule visible at the moment it applied.
 
 **The GUI uses real controls only.** No custom drawing, no invented
 widgets, nothing that intercepts keys a screen reader needs. Arrow keys

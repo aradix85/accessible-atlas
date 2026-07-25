@@ -5,6 +5,94 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0b2] - beta
+
+The tool could not explain itself. Everything it knew about why an
+answer looked the way it did lived in the README, which you read once
+before installing, with nothing yet to attach it to. This release moves
+that knowledge into the product, and makes the two interfaces one tool
+again.
+
+### Added
+
+- **Why this answer**, `Ctrl+Y` or `y`. Every answer is a selection and
+  none of the selecting was visible: which of the settlements in range
+  earned the single slot in the line, which layer answered for height,
+  whether a missing section means no feature or no data. It names the
+  threshold that applied and how many closer places it left out, the
+  elevation source and whether a 90 m tile exists here, and why
+  districts, islands or roads are absent. A sighted reader tells an
+  empty map from an unmapped one at a glance; read aloud they are the
+  same silence.
+- **What this scale shows**, `Ctrl+K` or `S`. The step size was never
+  only a distance: it decides which settlements are worth naming, how
+  far a landform must rise to count, and which road classes are not
+  noise. Changing it now says what changed about the scale rather than
+  only the new number.
+- **A Data menu**: what is installed, which areas you have crossed that
+  have only the coarse layer along with the command to fix it, and this
+  point layer by layer. The last is what `atlas-doctor` has always
+  printed. An inspection tool you have to quit the program to reach is
+  one you use after giving up rather than while wondering.
+- `core/scale.py`, the one place that answers what a step size means.
+  The three ladders stay with the data they belong to; this reads them
+  together, so the answer and the explanation of the answer are built
+  from the same table.
+- `atlas-data` as an installed command. The fetcher lived only in
+  `scripts/`, which pip does not install, so a pip-installed copy had no
+  way to fetch the data it needs, and the coverage report printed a
+  command naming a file that was not there.
+- `tests/test_parity.py`: the two interfaces against each other, the
+  keys against the help, the help against the README. It needs neither
+  geopandas nor the data, so it runs on a fresh checkout. Every bug it
+  guards against was drift between two hand-kept lists rather than a
+  logic error.
+
+### Fixed
+
+- **The console crashed on Windows when you pressed `t`.** It was a
+  known command with no prompt behind it, and the two tables that had to
+  agree were kept by hand, so the lookup raised KeyError in the middle
+  of the input loop with no console to show it in. Command and prompt
+  now come from one table, and a test asserts neither can exist without
+  the other. `t` is the transect, which is the third of the three
+  questions the tool is organised around.
+- **Following a river was unreachable.** It was built, documented here
+  and announced in the CHANGELOG, and no interface could get to it: the
+  console only ever passed a neighbouring country to `walk_border`, and
+  the graphical one offered a list containing nothing else. The list is
+  now what is actually followable from where you stand, with its kind in
+  the label, so a river and a border are told apart by ear.
+
+### Changed
+
+- **The console no longer carries a second copy of the tool.** It kept
+  its own position, step ladder, history, bookmarks, zoom and wording,
+  while this file claimed both interfaces shared `ui.session`. They had
+  already drifted where a user would meet it: the console never used
+  `line_change`, so "say only what changed" existed in one interface and
+  not the other; `p Springfield` asked which one there and quietly took
+  the largest here; landmarks were queried without the relief threshold,
+  so the same question gave a different answer depending on what you had
+  open. `ui/explorer.py` is now a key map over `Session` and owns
+  nothing else, and tests assert that neither interface keeps a position
+  or phrases anything itself.
+- **The menu bar is the model.** Six menus, and the middle three are the
+  three questions in order: where am I, what is around me, how does this
+  connect. It was Move, Look, Go, Bookmarks, View, which is a different
+  shape from the one the README teaches.
+- `Ctrl+T` is the transect, matching the console's `t`. Travelling to
+  the selected observation moved to `Ctrl+Shift+T`; Enter on the item is
+  how anyone actually does it, and the shortcut was holding the better
+  letter hostage. This settles open question 3 in BETA.md.
+- Population thresholds are spoken rather than printed: "above 5
+  thousand inhabitants" instead of a thousands separator, which is a
+  gamble on how a reader pronounces it.
+- The README's key table was four commands out of date, one of them the
+  transect, and gave the step floor as 1 km when it has been 250 m since
+  the town zoom was added. A test now compares the table against the
+  commands in both directions.
+
 ## [0.2.0b1] - beta
 
 Renamed to Accessible Atlas.

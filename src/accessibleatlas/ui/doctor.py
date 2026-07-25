@@ -229,62 +229,76 @@ def benchmark() -> None:
     print("  Rule of thumb: under 50 ms a movement feels immediate.")
 
 
-def inspect(lat: float, lon: float) -> None:
-    """Everything we know about a point, layer by layer."""
+def inspect_lines(lat: float, lon: float) -> list[str]:
+    """Everything we know about a point, layer by layer, as lines.
+
+    Returns lines rather than printing them, so the same answer can be
+    read in a terminal or dropped into the observations list. This was
+    the tool's best inspection and it could only be reached by quitting
+    the thing you wanted to inspect.
+    """
     from accessibleatlas.core import geo
     from accessibleatlas.data import elevation, places
 
-    heading(f"Point {lat}, {lon}")
     geo.preload()
-
     described = geo.describe(lat, lon, n_places=5, want_water=True)
-    print(f"  country       {described.country or '(water)'}")
-    print(f"  region        {described.admin1 or '-'} "
-          f"({described.admin1_type or '-'})")
+    region = f"{described.admin1 or '-'} ({described.admin1_type or '-'})"
+    lines = [f"Point {lat}, {lon}",
+             f"  country       {described.country or '(water)'}",
+             f"  region        {region}"]
     if described.disputed:
-        print(f"  DISPUTED      {described.disputed.name}: "
-              f"{described.disputed.note}")
+        lines.append(f"  DISPUTED      {described.disputed.name}: "
+                     f"{described.disputed.note}")
 
     reading = elevation.get(lat, lon)
-    print(f"  elevation     {reading.value} m")
-    print(f"    source      {reading.source} ({reading.resolution})")
+    lines.append(f"  elevation     {reading.value} m")
+    lines.append(f"    source      {reading.source} ({reading.resolution})")
     if reading.caveat:
-        print(f"    caveat      {reading.caveat}")
-    tile = elevation.Elevation.tile_name(lat, lon)
-    present = (DEM_DIR / f"{tile}.tif").exists()
-    print(f"    tile        {tile} "
-          f"{'present' if present else 'MISSING'}")
+        lines.append(f"    caveat      {reading.caveat}")
+    tile, present = elevation.tile_here(lat, lon)
+    lines.append(f"    tile        {tile} "
+                 f"{'present' if present else 'MISSING'}")
 
-    print(f"  places        source: {described.places_source}")
+    lines.append(f"  places        source: {described.places_source}")
     for place in described.nearest_places:
         population = (f" ({place.population:,} inhabitants)"
                       if place.population else "")
-        print(f"    {place.name:<22} "
-              f"{place.bearing.distance_m / 1000:6.1f} km "
-              f"{place.bearing.compass}{population}")
+        lines.append(f"    {place.name:<22} "
+                     f"{place.bearing.distance_m / 1000:6.1f} km "
+                     f"{place.bearing.compass}{population}")
 
     for feature in described.water_features:
         where = ("you are in it" if feature.contains
                  else f"{feature.distance_m / 1000:.1f} km "
                       f"{feature.compass}")
-        print(f"  water         {feature.name} ({feature.kind}), {where}")
+        lines.append(f"  water         {feature.name} ({feature.kind}), "
+                     f"{where}")
 
     if described.nearest_border:
         border = described.nearest_border
         label = ("coast" if border.is_coast
                  else f"border with {border.neighbour}")
-        print(f"  {label:<13} {border.bearing.distance_m / 1000:.1f} km "
-              f"{border.bearing.compass}")
+        lines.append(f"  {label:<13} "
+                     f"{border.bearing.distance_m / 1000:.1f} km "
+                     f"{border.bearing.compass}")
 
     if described.coverage_warning:
-        print(f"  COVERAGE      {described.coverage_warning}")
+        lines.append(f"  COVERAGE      {described.coverage_warning}")
 
     if places.available():
         raw = places.near(lat, lon, n=8, dedup=False)
         deduped = places.near(lat, lon, n=8, dedup=True)
         if raw and deduped and len(raw) != len(deduped):
-            print(f"  dedupe        {len(raw)} -> {len(deduped)} "
-                  f"after removing duplicates")
+            lines.append(f"  dedupe        {len(raw)} -> {len(deduped)} "
+                         f"after removing duplicates")
+    return lines
+
+
+def inspect(lat: float, lon: float) -> None:
+    lines = inspect_lines(lat, lon)
+    heading(lines[0])
+    for line in lines[1:]:
+        print(line)
 
 
 def main() -> None:
@@ -313,7 +327,7 @@ def main() -> None:
         print("  All good.")
     elif packages_ok and behaviour_ok:
         print("  Works, but not all data is installed.")
-        print("  Run: python scripts/fetch_data.py")
+        print("  Run: atlas-data")
     else:
         print("  There are problems. See above.")
     print()

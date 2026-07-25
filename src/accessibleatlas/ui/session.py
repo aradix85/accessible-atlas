@@ -12,19 +12,20 @@ leaves delivery to the caller.
 
 from __future__ import annotations
 
+import contextlib
 from dataclasses import dataclass
 
 from accessibleatlas.core import geo
 from accessibleatlas.core import navigate as nav
+from accessibleatlas.core import scale as sc
 from accessibleatlas.ui import phrasing
 
-# Step sizes in metres, fine to coarse. The two smallest are for moving
-# inside a town: districts sit 500 m to 2 km apart, so a 1 km floor
-# would step straight over them.
-STEPS = [250, 500, 1_000, 5_000, 10_000, 25_000, 50_000, 100_000,
-         250_000, 500_000, 1_000_000]
-DEFAULT_STEP_INDEX = 6          # 50 km
-TOWN_STEP_INDEX = 1             # 500 m, what zooming into a town uses
+# The step ladder lives in core.scale, which is the one place that knows
+# what a step size decides. Re-exported because both interfaces and the
+# tests already import them from here.
+STEPS = sc.STEPS
+DEFAULT_STEP_INDEX = sc.DEFAULT_STEP_INDEX
+TOWN_STEP_INDEX = sc.TOWN_STEP_INDEX
 
 LOOK_MULTIPLIER = 8             # how far "look ahead" reaches, in steps
 PROFILE_MULTIPLIER = 10
@@ -89,29 +90,27 @@ class Session:
 
     @property
     def min_pop(self) -> int:
-        """Which places belong at this scale; decided in data.places."""
-        from accessibleatlas.data import places
-        return places.min_pop_for_step(self.step)
+        """Which places belong at this scale; decided in core.scale."""
+        return self.scale.min_pop
+
+    @property
+    def scale(self) -> sc.Scale:
+        """Everything the current step size decides."""
+        return sc.scale_for(self.step)
 
     def describe(self, brief: bool = True):
-        from accessibleatlas.data import places, transport
+        """Query every layer at the current scale.
 
-        return geo.describe(
-            self.lat, self.lon,
-            n_places=1 if brief else 4,
-            want_border=not brief,
-            want_water=True,
-            # Islands, districts and landmarks only in the full
-            # description: the one-line summary has no room, and these
-            # are things you ask about rather than need at every step.
-            want_features=not brief,
-            # Relief has no population to rank by, so height stands in,
-            # and how high is worth naming depends on the step size.
-            relief_rise_m=places.min_relief_rise_for_step(self.step),
-            # Which road classes belong at this scale. At 50 km steps
-            # a residential street is noise; at 250 m it is the point.
-            way_classes=transport.classes_for_step(self.step),
-            min_pop=self.min_pop)
+        The arguments come from core.scale rather than being assembled
+        here, so what the tool shows and what it says it shows are read
+        from the same table.
+        """
+        return geo.describe(self.lat, self.lon,
+                            **sc.describe_kwargs(self.step, brief=brief))
+
+    def scale_report(self) -> list[str]:
+        """What this step size shows."""
+        return phrasing.block_scale(self.scale)
 
     def coverage_report(self) -> list[Observation]:
         """Where you have been that has no fine data, and how to get it."""
@@ -183,6 +182,106 @@ class Session:
         """Full description, one entry per line."""
         return phrasing.block_full(self.describe(brief=False))
 
+    # ------------------------------------------------------ explanation
+    def why(self) -> list[str]:
+        """Why the last answer said what it said.
+
+        Everything the tool leaves out is a decision, and none of those
+        decisions were visible: which of the settlements within reach
+        earned the single slot in the line, which layer answered for
+        height, whether a missing section means no data or no feature.
+        A sighted reader tells an empty map from an unmapped one at a
+        glance; read aloud they are the same silence.
+
+        Deliberately computed only when asked. The counterfactual query,
+        how many places there would have been without the threshold,
+        costs about as much as the answer itself, and a movement key has
+        to stay under the point where a pause becomes a question.
+        """
+        from accessibleatlas.data import elevation, places, transport
+
+        described = self.describe(brief=False)
+        scale = self.scale
+        why = phrasing.Explanation(scale=scale)
+
+        why.places_source = described.places_source
+        named = (described.nearest_places[0]
+                 if described.nearest_places else None)
+        if named:
+            why.named_place = named.name
+            why.closer_unnamed = self._closer_unnamed(named, scale)
+
+        why.elevation_m = described.elevation_m
+        why.elevation_source = described.elevation_source
+        why.elevation_resolution = described.elevation_resolution
+        reading = geo.elevation_sourced(self.lat, self.lon)
+        why.elevation_caveat = reading.caveat
+        with contextlib.suppress(ImportError, OSError):
+            why.tile, why.tile_present = elevation.tile_here(
+                self.lat, self.lon)
+            why.world_layer = elevation.world_resolution()
+        with contextlib.suppress(ImportError, OSError):
+            why.places_installed = places.available()
+
+        why.landmark_count = len(described.landmarks)
+        why.way_count = len(described.ways)
+        with contextlib.suppress(ImportError, OSError):
+            why.transport_regions = transport.regions()
+
+        why.inside_town = described.inside_town
+        why.district_count = len(described.districts)
+        if named and not described.districts:
+            why.town_name = named.name
+            why.town_distance_m = named.bearing.distance_m
+            with contextlib.suppress(ImportError, OSError):
+                why.district_reach_m = places.district_radius_m(
+                    named.population)
+
+        why.island_count = len(described.islands)
+        why.islands_suppressed = bool(
+            described.inside_town and not described.islands)
+        why.coverage_warning = described.coverage_warning
+        return phrasing.block_why(why)
+
+    def _closer_unnamed(self, named, scale) -> int:
+        """How many settlements sit closer than the one that was named.
+
+        Zero when the scale names everything. Also zero when the
+        threshold was dropped: ``places.near`` lets it go when nothing
+        above it qualifies within reach, and counting then would blame a
+        filter that did not apply.
+        """
+        from accessibleatlas.data import places
+
+        if not scale.min_pop:
+            return 0
+        if (named.population or 0) < scale.min_pop:
+            return 0                      # threshold was dropped
+        everything = places.near(self.lat, self.lon, n=40, min_pop=0)
+        if not everything:
+            return 0
+        return sum(1 for place in everything
+                   if place.distance_m < named.bearing.distance_m)
+
+    # -------------------------------------------------------------- data
+    def data_status(self) -> list[str]:
+        """What is installed, as opposed to what is missing here."""
+        from accessibleatlas.data import sources
+
+        return sources.status()
+
+    def inspect_point(self) -> list[str]:
+        """This point, layer by layer, from inside the tool.
+
+        The doctor has answered this since the beginning, from a second
+        process, after quitting the thing you were asking about. Wiring
+        it in was fifteen lines and removes the one moment where the
+        tool stops being able to explain itself.
+        """
+        from accessibleatlas.ui import doctor
+
+        return doctor.inspect_lines(self.lat, self.lon)
+
     # --------------------------------------------------------- movement
     def move(self, azimuth: float) -> str:
         self.lat, self.lon = geo.move(self.lat, self.lon, azimuth, self.step)
@@ -197,12 +296,20 @@ class Session:
         return self.summary()
 
     def change_step(self, delta: int) -> str:
+        """Change scale, and say what changed about it.
+
+        "Step: 10 kilometres" reports the number and hides the effect.
+        What actually moved is a threshold: which settlements are worth
+        naming, which roads are not noise. Saying that is the difference
+        between a setting and a scale.
+        """
         new_index = max(0, min(len(STEPS) - 1, self.step_index + delta))
         if new_index == self.step_index:
             edge = "smallest" if delta < 0 else "largest"
-            return f"Step size already at its {edge}."
+            return phrasing.step_at_edge(edge)
+        was = self.scale
         self.step_index = new_index
-        return f"Step: {phrasing.format_distance(self.step)}"
+        return phrasing.line_step_change(self.scale, was)
 
     def back(self) -> str | None:
         """Returns the new summary, or None when there is no history."""
@@ -222,6 +329,11 @@ class Session:
         return self.summary()
 
     # ---------------------------------------------------------- looking
+    @property
+    def direction(self) -> str:
+        """The last direction of travel, in words."""
+        return nav.direction_name(self.last_azimuth)
+
     def look_ahead(self) -> list[str]:
         distance = self.step * LOOK_MULTIPLIER
         name = nav.direction_name(self.last_azimuth)
@@ -240,24 +352,19 @@ class Session:
         from accessibleatlas.data import water
 
         if not water.available():
-            return [Observation("Water layers not installed.")]
+            return [Observation(phrasing.MESSAGES["no_water_layer"])]
         radius = max(100.0, self.step / 1000 * 2)
         found = water.water_near(self.lat, self.lon, n=5, max_km=radius)
         if not found:
-            return [Observation("No water nearby.")]
+            return [Observation(phrasing.MESSAGES["no_water"])]
 
-        result = [Observation("Water in the area:")]
+        result = [Observation(phrasing.MESSAGES["water_heading"])]
         for feature in found:
-            if feature.contains:
-                result.append(Observation(
-                    f"{feature.name} ({feature.kind}), you are in it",
-                    self.lat, self.lon))
-            else:
-                result.append(Observation(
-                    f"{feature.name} ({feature.kind}), "
-                    f"{phrasing.format_distance(feature.distance_m)} "
-                    f"to the {feature.compass}",
-                    feature.target_lat, feature.target_lon))
+            here = feature.contains
+            result.append(Observation(
+                phrasing.line_water(feature),
+                self.lat if here else feature.target_lat,
+                self.lon if here else feature.target_lon))
         return result
 
     def neighbours(self) -> list[str]:
@@ -265,7 +372,7 @@ class Session:
             self.lat, self.lon, n_places=0, want_elevation=False,
             want_border=False)
         if not described.country:
-            return ["You are not in a country."]
+            return [phrasing.MESSAGES["not_in_a_country"]]
         return phrasing.block_neighbours(
             described.country, geo.border_neighbours(described.country))
 
@@ -274,19 +381,10 @@ class Session:
         found = nav.places_within(
             self.lat, self.lon, radius_km, min_pop=threshold, limit=15)
         if not found:
-            return [Observation(
-                f"No places within {radius_km:.0f} kilometres.")]
-        result = [Observation(
-            f"Within {radius_km:.0f} kilometres, largest first:")]
-        for place in found:
-            population = phrasing.format_population(place.population)
-            suffix = f", {population} inhabitants" if population else ""
-            result.append(Observation(
-                f"{place.name}, "
-                f"{phrasing.format_distance(place.distance_m)} "
-                f"{place.compass}{suffix}",
-                place.lat, place.lon))
-        return result
+            return [Observation(phrasing.no_places_within(radius_km))]
+        return [Observation(phrasing.heading_within(radius_km))] + [
+            Observation(phrasing.line_within(place), place.lat, place.lon)
+            for place in found]
 
     def transect_to(self, name: str) -> list[Observation]:
         """What lies between here and a named place.
@@ -347,13 +445,12 @@ class Session:
 
         found = places.near(self.lat, self.lon, n=1, min_pop=0)
         if not found:
-            return "No town nearby."
+            return phrasing.MESSAGES["no_town"]
         town = found[0]
         self.previous_step_index = self.step_index
         self.step_index = TOWN_STEP_INDEX
         self.jump(town.lat, town.lon, town.name)
-        return (f"Into {town.name}. "
-                f"{phrasing.step_status(self.step)}")
+        return phrasing.zoomed_in(town.name, self.step)
 
     def zoom_out(self) -> str:
         """Back to the scale you came from, or a sensible one.
@@ -366,7 +463,7 @@ class Session:
                            if self.previous_step_index is None
                            else self.previous_step_index)
         self.previous_step_index = None
-        return f"Back out. {phrasing.step_status(self.step)}"
+        return phrasing.zoomed_out(self.step)
 
     def landmarks(self) -> list[Observation]:
         """Airports, harbours, stations and bridges around here."""
@@ -377,13 +474,9 @@ class Session:
             self.lat, self.lon, n=8, max_km=radius,
             relief_rise_m=places.min_relief_rise_for_step(self.step))
         if not found:
-            return [Observation("Nothing to steer by nearby.")]
-        return [Observation("Landmarks in the area:")] + [
-            Observation(
-                f"{item.name} ({item.label}), "
-                f"{phrasing.format_distance(item.distance_m)} "
-                f"to the {item.compass}",
-                item.lat, item.lon)
+            return [Observation(phrasing.MESSAGES["no_landmarks"])]
+        return [Observation(phrasing.MESSAGES["landmark_heading"])] + [
+            Observation(phrasing.line_landmark(item), item.lat, item.lon)
             for item in found]
 
     def distance_to(self, name: str) -> str:
@@ -392,7 +485,7 @@ class Session:
             return f"Place not found: {name}"
         return phrasing.line_distance_to(result)
 
-    def follow_border(self, name: str) -> list[Observation]:
+    def follow(self, name: str) -> list[Observation]:
         """Walk a line: a border with a neighbour, or a named river.
 
         One verb, not two. A border is an agreement and its shape says
@@ -410,7 +503,7 @@ class Session:
             try:
                 points = geo.walk_border(
                     described.country, name, step_m=self.step * 2)
-                heading = f"Border {described.country} - {name}"
+                heading = phrasing.follow_label_border(described.country, name)
             except ValueError:
                 points = []
         if not points:
@@ -422,7 +515,7 @@ class Session:
                 points = geo.follow_line(
                     pieces, step_m=self.step * 2,
                     min_segment_m=self.step)
-                heading = f"Along the {label}"
+                heading = phrasing.follow_label_water(label)
         if not points:
             from accessibleatlas.data import transport
 
@@ -440,29 +533,27 @@ class Session:
                 points = geo.follow_line(
                     pieces, step_m=self.step * 2, min_segment_m=2_000,
                     runs=6)
-                heading = f"Along {label}, longest stretches"
+                heading = phrasing.follow_label_way(label)
         if not points:
-            return [Observation(
-                f"Nothing to follow called {name}: not a neighbour of "
-                f"{described.country or 'here'}, and no river, road or "
-                f"railway by that name.")]
+            return [Observation(phrasing.nothing_to_follow(
+                name, described.country))]
 
-        result = [Observation(f"{heading}, {len(points)} points:")]
+        result = [Observation(phrasing.heading_follow(heading, len(points)))]
         previous_region = None
         for index, (lat, lon) in enumerate(points, 1):
             point = geo.describe(lat, lon, n_places=1,
                                  want_elevation=False, want_border=False)
             place = point.nearest_places[0] if point.nearest_places else None
-            line = f"{index}. {point.admin1 or point.country or 'water'}"
-            if place:
-                line += (
-                    f" - {place.name} "
-                    f"{phrasing.format_distance(place.bearing.distance_m)}"
-                    f" {place.bearing.compass}")
-            if point.admin1 != previous_region:
-                line += "   [new region]"
+            changed = point.admin1 != previous_region
+            result.append(Observation(phrasing.line_follow_point(
+                index,
+                point.admin1 or point.country or "water",
+                place.name if place else None,
+                place.bearing.distance_m if place else None,
+                place.bearing.compass if place else None,
+                changed), lat, lon))
+            if changed:
                 previous_region = point.admin1
-            result.append(Observation(line, lat, lon))
         return result
 
     # -------------------------------------------------------- searching
@@ -472,22 +563,67 @@ class Session:
     def find_places(self, name: str, limit: int = 10):
         return geo.find_place(name, limit)
 
-    def border_options(self) -> list[str]:
-        """Which countries can we follow a border with from here?"""
+    def follow_options(self) -> list[tuple[str, str]]:
+        """What can be followed from here, as (name, kind) pairs.
+
+        Following a river was built, documented and announced, and no
+        interface could reach it: the console only ever passed a
+        neighbour to walk_border, and the graphical one offered a list
+        of neighbours and nothing else. The capability existed and the
+        route to it did not.
+
+        So the list is what is actually followable from this spot:
+        borders, then named rivers, then roads where an extract has been
+        fetched. Nearest first within each kind.
+        """
+        options: list[tuple[str, str]] = []
         described = geo.describe(
             self.lat, self.lon, n_places=0, want_elevation=False,
             want_border=False)
-        if not described.country:
-            return []
-        return [n["neighbour"]
-                for n in geo.border_neighbours(described.country)]
+        if described.country:
+            options.extend(
+                (n["neighbour"], "border")
+                for n in geo.border_neighbours(described.country))
+
+        try:
+            from accessibleatlas.data import water
+
+            if water.available():
+                options.extend(
+                    (feature.name, feature.kind)
+                    for feature in water.rivers_near(
+                        self.lat, self.lon, n=6, max_km=80)
+                    if feature.name)
+        except (ImportError, OSError):
+            pass
+
+        try:
+            from accessibleatlas.data import transport
+
+            if transport.available():
+                ways = transport.near(
+                    self.lat, self.lon, n=6, max_km=25,
+                    classes=self.scale.way_classes) or []
+                options.extend((way.name, way.label)
+                               for way in ways if way.name)
+        except (ImportError, OSError):
+            pass
+
+        seen: set[str] = set()
+        unique = []
+        for name, kind in options:
+            if name.lower() in seen:
+                continue
+            seen.add(name.lower())
+            unique.append((name, kind))
+        return unique
 
     # -------------------------------------------------------- bookmarks
     def set_bookmark(self, name: str) -> str:
         if not name.strip():
-            return "Give the bookmark a name."
+            return phrasing.MESSAGES["bookmark_needs_name"]
         self.bookmarks.set(name.strip(), self.lat, self.lon)
-        return f"Bookmark '{name.strip()}' set."
+        return phrasing.bookmark_set(name.strip())
 
     def goto_bookmark(self, name: str) -> str | None:
         position = self.bookmarks.get(name)

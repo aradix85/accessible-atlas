@@ -26,7 +26,7 @@ pip install -e ".[elevation,fetch]"
 Nothing works until this runs. Start small:
 
 ```
-python scripts/fetch_data.py --minimal --dem NL BE
+atlas-data --minimal --dem NL BE
 ```
 
 That is roughly 500 MB: borders and rivers worldwide, place names for
@@ -39,7 +39,7 @@ For the whole world, drop `--minimal`. That is about 2.6 GB, mostly the
 Add more countries later at any time:
 
 ```
-python scripts/fetch_data.py --dem DE FR UA
+atlas-data --dem DE FR UA
 ```
 
 ## 3. Check that it worked
@@ -64,15 +64,27 @@ atlas            console
 In the GUI, focus starts on the map. Try:
 
 - Arrow keys or `w a s d` to move, `q e z c` for diagonals
-- `Ctrl+Up` and `Ctrl+Down` to change step size
+- `Ctrl+Up` and `Ctrl+Down` to change step size. It says what changed
+  about the scale, not only the number
+- `Ctrl+Y` after any line, to hear why it said that: which settlement
+  was named, how many closer ones this scale leaves out, which layer
+  answered for height
+- `Ctrl+K` for what the current scale shows, before you go looking
 - `L` to look ahead in the direction you last moved
 - `Ctrl+D` for the full description of where you are
 - `Ctrl+G` then "Ukraine" to jump to a country
-- `Ctrl+B` to follow a border
+- `Ctrl+B` to follow a border, a river or a road
 - `F7` to move into the observations list, then arrow back through
   everything that has been said
 
-Everything is also in the menus, with the shortcuts shown.
+The menu bar is the map of the tool. The middle three menus are the
+three questions it is built around: where am I, what is around me, how
+does this connect. Everything is in one of them, with its shortcut
+shown.
+
+If an answer surprises you, `Ctrl+Y` first and the Data menu second.
+Between them they say which threshold applied, which source answered,
+and what is not installed.
 
 ## If something goes wrong
 

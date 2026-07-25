@@ -34,11 +34,12 @@ Fifty kilometres was chosen because it covers a country quickly. In
 practice the first complaint about this tool was that it felt too coarse.
 Is 50 km the right place to start, or should it open at 10?
 
-**3. Ctrl+I for "what lies in between".**
+**3. ~~Ctrl+I for "what lies in between".~~ Settled.**
 
-The console uses `t`, and Ctrl+T would match it but is taken by "travel
-to selected observation". Ctrl+I is a placeholder for "in between" and
-nobody has decided it is right.
+Ctrl+T now does it, matching the console's `t`. Travelling to the
+selected observation moved to Ctrl+Shift+T, which it should have had
+from the start: Enter on the item is the way anyone actually does it,
+and the shortcut was holding the better letter hostage.
 
 **4. Omission as a convention.**
 
@@ -46,6 +47,12 @@ Beyond the movement line, the tool leaves things out rather than saying
 "unchanged" or "none": no islands section when there are no islands, no
 roads section when nothing has been fetched. Is absence readable, or does
 it leave you wondering whether the layer is missing or the data is?
+
+Ctrl+Y is the answer to half of it: ask, and the silence is named, along
+with the threshold that produced it. The open question is now whether
+that is enough, or whether having to ask is itself the friction. If you
+find yourself pressing it after every second line, omission is not
+carrying its weight and the default should change.
 
 **5. "at sea" as a transition.**
 
@@ -77,6 +84,10 @@ Should it be shorter by default with the rest behind a second key?
 - The graphical interface is Windows and NVDA in practice. It has not
   been tried with JAWS, Narrator, or a braille display by anyone but the
   author.
+- The explanation behind Ctrl+Y is the newest thing here and the least
+  worn in. It names a threshold and a count; whether that is what you
+  wanted to know at the moment you asked is exactly the kind of thing
+  the author cannot judge.
 
 ## What would help most
 
