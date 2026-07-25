@@ -29,7 +29,7 @@ from functools import lru_cache
 
 from pyproj import Geod
 
-from atlasexplorer.paths import DATA_DIR
+from accessibleatlas.paths import DATA_DIR
 
 GEOD = Geod(ellps="WGS84")
 

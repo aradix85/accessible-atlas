@@ -6,8 +6,8 @@ constrains things ordinary formatting does not worry about.
 
 from __future__ import annotations
 
-from atlasexplorer.core import geo
-from atlasexplorer.ui import phrasing
+from accessibleatlas.core import geo
+from accessibleatlas.ui import phrasing
 
 
 class TestNumbers:

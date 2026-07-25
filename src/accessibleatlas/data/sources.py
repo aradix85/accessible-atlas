@@ -13,7 +13,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from atlasexplorer.paths import DATA_DIR, MANIFEST_FILE
+from accessibleatlas.paths import DATA_DIR, MANIFEST_FILE
 
 DEM_DIR = DATA_DIR / "dem"
 
@@ -297,7 +297,7 @@ def human_size(size: float) -> str:
 
 def status() -> list[str]:
     """What is present locally."""
-    from atlasexplorer.data import elevation, places, water
+    from accessibleatlas.data import elevation, places, water
 
     lines = []
 

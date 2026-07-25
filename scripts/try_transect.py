@@ -1,7 +1,7 @@
 """Try out the new transect: what lies between two places."""
-from atlasexplorer.core import geo
-from atlasexplorer.data import places
-from atlasexplorer.ui import phrasing
+from accessibleatlas.core import geo
+from accessibleatlas.data import places
+from accessibleatlas.ui import phrasing
 
 PAIRS = [
     ("Den Haag", "Terschelling"),

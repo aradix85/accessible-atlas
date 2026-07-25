@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import itertools
 
-from atlasexplorer.core.geo import NearbyPlace, PointDescription
+from accessibleatlas.core.geo import NearbyPlace, PointDescription
 
 # A braille display is typically 40 or 80 cells. Movement lines should
 # fit without scrolling.

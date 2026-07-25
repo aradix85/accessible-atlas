@@ -30,7 +30,7 @@ from typing import Any
 import numpy as np
 from pyproj import Geod
 
-from atlasexplorer.paths import DATA_DIR
+from accessibleatlas.paths import DATA_DIR
 
 GEOD = Geod(ellps="WGS84")
 

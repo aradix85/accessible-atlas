@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-SRC = Path(__file__).resolve().parents[1] / "src" / "atlasexplorer"
+SRC = Path(__file__).resolve().parents[1] / "src" / "accessibleatlas"
 ROOT = Path(__file__).resolve().parents[1]
 
 NETWORK_MARKERS = ("urllib.request", "import requests", "http://",
@@ -43,21 +43,21 @@ class TestLayering:
         on higher layers, so a source can be replaced in isolation."""
         for name in ("elevation.py", "places.py", "water.py"):
             text = (SRC / "data" / name).read_text()
-            for forbidden in ("from atlasexplorer.core",
-                              "from atlasexplorer.ui",
-                              "from atlasexplorer.data import sources"):
+            for forbidden in ("from accessibleatlas.core",
+                              "from accessibleatlas.ui",
+                              "from accessibleatlas.data import sources"):
                 assert forbidden not in text, \
                     f"data/{name} depends on {forbidden}"
 
     def test_core_does_not_import_ui(self):
         for name in ("geo.py", "navigate.py"):
             text = (SRC / "core" / name).read_text()
-            assert "from atlasexplorer.ui" not in text
+            assert "from accessibleatlas.ui" not in text
 
     def test_phrasing_has_no_data_access(self):
         """The presentation layer receives data, it does not fetch it."""
         text = (SRC / "ui" / "phrasing.py").read_text()
-        assert "from atlasexplorer.data" not in text
+        assert "from accessibleatlas.data" not in text
 
 
 class TestCodeQuality:

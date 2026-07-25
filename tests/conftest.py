@@ -15,17 +15,17 @@ import pytest
 @pytest.fixture(scope="session")
 def _load_layers():
     """Load map layers once, for the tests that actually query them."""
-    from atlasexplorer.core import geo
+    from accessibleatlas.core import geo
     geo.preload()
 
 
 def has_geonames() -> bool:
-    from atlasexplorer.data import places
+    from accessibleatlas.data import places
     return places.available()
 
 
 def has_water() -> bool:
-    from atlasexplorer.data import water
+    from accessibleatlas.data import water
     return water.available()
 
 

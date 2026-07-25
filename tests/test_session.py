@@ -5,8 +5,8 @@ Testable without wxPython, which is the point of keeping it separate.
 
 from __future__ import annotations
 
-from atlasexplorer.core import navigate as nav
-from atlasexplorer.ui import session
+from accessibleatlas.core import navigate as nav
+from accessibleatlas.ui import session
 
 
 class TestMovement:

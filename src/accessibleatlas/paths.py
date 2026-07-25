@@ -22,7 +22,7 @@ def _default_data_dir() -> Path:
     if env:
         return Path(env).expanduser().resolve()
 
-    # src/atlasexplorer/paths.py -> up three levels is the project root.
+    # src/accessibleatlas/paths.py -> up three levels is the project root.
     # Test for pyproject.toml, not for data/: on a fresh checkout the
     # data directory does not exist yet, and testing for it would send
     # the very first download to the platform directory instead, where
@@ -34,7 +34,7 @@ def _default_data_dir() -> Path:
     if os.name == "nt":
         base = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData"))
         return base / "AtlasExplorer" / "data"
-    return Path.home() / ".local" / "share" / "atlasexplorer"
+    return Path.home() / ".local" / "share" / "accessibleatlas"
 
 
 DATA_DIR = _default_data_dir()

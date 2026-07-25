@@ -2,7 +2,7 @@
 import collections
 import time
 
-from atlasexplorer.paths import DATA_DIR
+from accessibleatlas.paths import DATA_DIR
 
 CANDIDATES = {
     "relief": {

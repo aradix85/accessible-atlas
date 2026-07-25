@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from atlasexplorer.core import navigate as nav
+from accessibleatlas.core import navigate as nav
 
 
 class TestHistory:

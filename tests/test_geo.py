@@ -12,7 +12,7 @@ import itertools
 
 import pytest
 
-from atlasexplorer.core import geo
+from accessibleatlas.core import geo
 
 
 class TestBearings:
@@ -127,7 +127,7 @@ class TestEdgeCases:
         assert described.lat == lat
 
     def test_elevation_at_extremes(self):
-        from atlasexplorer.data import elevation
+        from accessibleatlas.data import elevation
         for lat, lon in [(90.0, 0.0), (-90.0, 0.0), (0.0, 180.0)]:
             reading = elevation.get(lat, lon)
             assert reading.source      # always a source, even when None

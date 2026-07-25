@@ -35,9 +35,9 @@ try:
 except ImportError:  # pragma: no cover - handled in main()
     wx = None  # type: ignore[assignment]
 
-from atlasexplorer.core import geo
-from atlasexplorer.ui import phrasing
-from atlasexplorer.ui.session import Session
+from accessibleatlas.core import geo
+from accessibleatlas.ui import phrasing
+from accessibleatlas.ui.session import Session
 
 # Menu ids, explicit so accelerators and handlers cannot drift apart.
 ID_BASE = 4000

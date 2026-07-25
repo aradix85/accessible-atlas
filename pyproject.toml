@@ -73,16 +73,16 @@ Issues = "https://github.com/aradix85/accessible-atlas/issues"
 Changelog = "https://github.com/aradix85/accessible-atlas/blob/main/CHANGELOG.md"
 
 [project.scripts]
-atlas = "atlasexplorer.ui.explorer:main"
-atlas-doctor = "atlasexplorer.ui.doctor:main"
+atlas = "accessibleatlas.ui.explorer:main"
+atlas-doctor = "accessibleatlas.ui.doctor:main"
 
 [project.gui-scripts]
 # gui-scripts rather than scripts: on Windows this launches without a
 # console window appearing behind the application.
-atlas-gui = "atlasexplorer.ui.gui:main"
+atlas-gui = "accessibleatlas.ui.gui:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/atlasexplorer"]
+packages = ["src/accessibleatlas"]
 
 # ---------------------------------------------------------------- ruff
 
@@ -144,7 +144,7 @@ markers = [
 addopts = "--strict-markers"
 
 [tool.coverage.run]
-source = ["src/atlasexplorer"]
+source = ["src/accessibleatlas"]
 omit = ["*/tests/*"]
 
 [tool.coverage.report]

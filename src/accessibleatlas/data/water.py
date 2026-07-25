@@ -21,7 +21,7 @@ from pyproj import Geod
 from shapely.geometry import Point
 from shapely.ops import nearest_points
 
-from atlasexplorer.paths import DATA_DIR
+from accessibleatlas.paths import DATA_DIR
 
 GEOD = Geod(ellps="WGS84")
 

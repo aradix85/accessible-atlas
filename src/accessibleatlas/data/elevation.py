@@ -34,7 +34,7 @@ from typing import Any
 
 import numpy as np
 
-from atlasexplorer.paths import DATA_DIR
+from accessibleatlas.paths import DATA_DIR
 
 DEM_DIR = DATA_DIR / "dem"
 

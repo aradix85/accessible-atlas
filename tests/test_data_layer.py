@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from atlasexplorer.core import geo
-from atlasexplorer.data import elevation, places, sources, water
+from accessibleatlas.core import geo
+from accessibleatlas.data import elevation, places, sources, water
 
 needs_geonames = pytest.mark.skipif(
     not places.available(), reason="GeoNames not installed")

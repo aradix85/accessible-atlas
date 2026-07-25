@@ -15,7 +15,7 @@ from __future__ import annotations
 import sys
 import time
 
-from atlasexplorer.paths import DATA_DIR
+from accessibleatlas.paths import DATA_DIR
 
 DEM_DIR = DATA_DIR / "dem"
 
@@ -73,7 +73,7 @@ def check_packages() -> bool:
 
 
 def check_data() -> bool:
-    from atlasexplorer.data import elevation, places, water
+    from accessibleatlas.data import elevation, places, water
 
     heading("Data files")
     good = True
@@ -138,7 +138,7 @@ def check_data() -> bool:
 
 
 def check_behaviour() -> bool:
-    from atlasexplorer.core import geo
+    from accessibleatlas.core import geo
 
     heading("Does it work?")
     good = True
@@ -187,8 +187,8 @@ def check_behaviour() -> bool:
 
 
 def benchmark() -> None:
-    from atlasexplorer.core import geo
-    from atlasexplorer.data import elevation, places
+    from accessibleatlas.core import geo
+    from accessibleatlas.data import elevation, places
 
     heading("Speed")
     start = time.time()
@@ -231,8 +231,8 @@ def benchmark() -> None:
 
 def inspect(lat: float, lon: float) -> None:
     """Everything we know about a point, layer by layer."""
-    from atlasexplorer.core import geo
-    from atlasexplorer.data import elevation, places
+    from accessibleatlas.core import geo
+    from accessibleatlas.data import elevation, places
 
     heading(f"Point {lat}, {lon}")
     geo.preload()

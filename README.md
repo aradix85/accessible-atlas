@@ -178,7 +178,7 @@ z s c        southwest  south  southeast
 ## Layout
 
 ```
-src/atlasexplorer/
+src/accessibleatlas/
 ├── paths.py          where data lives
 ├── data/             elevation, places, water, sources
 ├── core/             geo, navigate

@@ -5,7 +5,7 @@ Scans allCountries.txt once and counts. Nothing is downloaded.
 import collections
 import time
 
-from atlasexplorer.paths import DATA_DIR
+from accessibleatlas.paths import DATA_DIR
 
 SOURCE = DATA_DIR / "allCountries.txt"
 

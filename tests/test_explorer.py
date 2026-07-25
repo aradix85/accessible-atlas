@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import pytest
 
-from atlasexplorer.core import navigate as nav
-from atlasexplorer.ui import explorer
+from accessibleatlas.core import navigate as nav
+from accessibleatlas.ui import explorer
 
 
 @pytest.fixture

@@ -27,8 +27,8 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-from atlasexplorer.data import sources
-from atlasexplorer.paths import DATA_DIR
+from accessibleatlas.data import sources
+from accessibleatlas.paths import DATA_DIR
 
 DEM_DIR = DATA_DIR / "dem"
 
@@ -215,7 +215,7 @@ def tiles_for_country(code_or_name: str) -> list[str]:
     """
     from shapely.geometry import box
 
-    from atlasexplorer.core import geo
+    from accessibleatlas.core import geo
 
     countries = geo._countries()
     query = code_or_name.strip().lower()

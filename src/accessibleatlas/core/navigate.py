@@ -17,8 +17,8 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from atlasexplorer.core import geo
-from atlasexplorer.paths import BOOKMARKS_FILE
+from accessibleatlas.core import geo
+from accessibleatlas.paths import BOOKMARKS_FILE
 
 
 @dataclass
@@ -154,7 +154,7 @@ def look(lat: float, lon: float, azimuth: float, up_to_m: float,
     coast, and notable elevation changes. This is the difference between
     feeling your way step by step and hearing in one go what lies ahead.
     """
-    from atlasexplorer.data import elevation as elev
+    from accessibleatlas.data import elevation as elev
 
     observations: list[Observation] = []
     previous_country: str | None = None
@@ -218,7 +218,7 @@ def places_within(lat: float, lon: float, radius_km: float,
 
     Answers questions like: which towns are in this region.
     """
-    from atlasexplorer.data import places as pl
+    from accessibleatlas.data import places as pl
 
     found = pl.near(lat, lon, n=limit * 5, min_pop=min_pop, dedup=True)
     if not found:

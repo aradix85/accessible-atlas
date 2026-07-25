@@ -12,9 +12,9 @@ from __future__ import annotations
 
 import sys
 
-from atlasexplorer.core import geo
-from atlasexplorer.core import navigate as nav
-from atlasexplorer.ui import phrasing, session
+from accessibleatlas.core import geo
+from accessibleatlas.core import navigate as nav
+from accessibleatlas.ui import phrasing, session
 
 # Step sizes, movement keys and the session state all live in
 # session.py, so the console and the GUI share one implementation.
@@ -59,7 +59,7 @@ class Explorer:
     @property
     def min_pop(self) -> int:
         """Which places belong at this scale; decided in data.places."""
-        from atlasexplorer.data import places
+        from accessibleatlas.data import places
         return places.min_pop_for_step(self.step)
 
     def say(self, text: str) -> None:
@@ -70,7 +70,7 @@ class Explorer:
             print(line, flush=True)
 
     def describe_here(self, brief: bool = True) -> None:
-        from atlasexplorer.data import places, transport
+        from accessibleatlas.data import places, transport
 
         described = geo.describe(
             self.lat, self.lon,
@@ -147,7 +147,7 @@ class Explorer:
         self.say_lines(phrasing.block_profile(profile, name))
 
     def water_here(self) -> None:
-        from atlasexplorer.data import water
+        from accessibleatlas.data import water
 
         if not water.available():
             self.say("Water layers not downloaded. "
@@ -241,7 +241,7 @@ class Explorer:
 
     def landmarks_here(self) -> None:
         """What a place is navigable by: stations, airports, bridges."""
-        from atlasexplorer.data import places
+        from accessibleatlas.data import places
 
         radius = max(10.0, self.step / 1000 * 3)
         found = places.landmarks_near(self.lat, self.lon, n=8,
@@ -274,7 +274,7 @@ class Explorer:
         else. This jumps to the centre and drops the step to 500 m, so
         districts are a step apart rather than a step over.
         """
-        from atlasexplorer.data import places
+        from accessibleatlas.data import places
 
         found = places.near(self.lat, self.lon, n=1, min_pop=0)
         if not found:
@@ -369,7 +369,7 @@ class Explorer:
     # ------------------------------------------------------------ help
     def coverage_here(self) -> None:
         """Which visited areas had only the world elevation layer."""
-        from atlasexplorer.data import transport
+        from accessibleatlas.data import transport
 
         self.say_lines(phrasing.block_coverage(
             self.thin_regions,

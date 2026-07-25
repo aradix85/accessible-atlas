@@ -16,7 +16,7 @@ import re
 from pathlib import Path
 
 GUI = Path(__file__).resolve().parents[1] / \
-    "src" / "atlasexplorer" / "ui" / "gui.py"
+    "src" / "accessibleatlas" / "ui" / "gui.py"
 SOURCE = GUI.read_text()
 
 
@@ -124,7 +124,7 @@ class TestSharedLogic:
     """The GUI must not reimplement what the console already does."""
 
     def test_uses_session(self):
-        assert "from atlasexplorer.ui.session import Session" in SOURCE
+        assert "from accessibleatlas.ui.session import Session" in SOURCE
         assert "self.session = Session(" in SOURCE
 
     def test_does_not_duplicate_step_sizes(self):

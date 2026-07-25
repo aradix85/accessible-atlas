@@ -14,9 +14,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from atlasexplorer.core import geo
-from atlasexplorer.core import navigate as nav
-from atlasexplorer.ui import phrasing
+from accessibleatlas.core import geo
+from accessibleatlas.core import navigate as nav
+from accessibleatlas.ui import phrasing
 
 # Step sizes in metres, fine to coarse. The two smallest are for moving
 # inside a town: districts sit 500 m to 2 km apart, so a 1 km floor
@@ -90,11 +90,11 @@ class Session:
     @property
     def min_pop(self) -> int:
         """Which places belong at this scale; decided in data.places."""
-        from atlasexplorer.data import places
+        from accessibleatlas.data import places
         return places.min_pop_for_step(self.step)
 
     def describe(self, brief: bool = True):
-        from atlasexplorer.data import places, transport
+        from accessibleatlas.data import places, transport
 
         return geo.describe(
             self.lat, self.lon,
@@ -115,7 +115,7 @@ class Session:
 
     def coverage_report(self) -> list[Observation]:
         """Where you have been that has no fine data, and how to get it."""
-        from atlasexplorer.data import transport
+        from accessibleatlas.data import transport
 
         return [Observation(line) for line in phrasing.block_coverage(
             self.thin_regions,
@@ -237,7 +237,7 @@ class Session:
         return phrasing.block_profile(data, name)
 
     def water(self) -> list[Observation]:
-        from atlasexplorer.data import water
+        from accessibleatlas.data import water
 
         if not water.available():
             return [Observation("Water layers not installed.")]
@@ -343,7 +343,7 @@ class Session:
         districts are a step apart rather than a step over, and from here
         the full description carries neighbourhoods.
         """
-        from atlasexplorer.data import places
+        from accessibleatlas.data import places
 
         found = places.near(self.lat, self.lon, n=1, min_pop=0)
         if not found:
@@ -370,7 +370,7 @@ class Session:
 
     def landmarks(self) -> list[Observation]:
         """Airports, harbours, stations and bridges around here."""
-        from atlasexplorer.data import places
+        from accessibleatlas.data import places
 
         radius = max(10.0, self.step / 1000 * 3)
         found = places.landmarks_near(
@@ -414,7 +414,7 @@ class Session:
             except ValueError:
                 points = []
         if not points:
-            from atlasexplorer.data import water
+            from accessibleatlas.data import water
 
             found = water.lines_named(name) if water.available() else None
             if found:
@@ -424,7 +424,7 @@ class Session:
                     min_segment_m=self.step)
                 heading = f"Along the {label}"
         if not points:
-            from atlasexplorer.data import transport
+            from accessibleatlas.data import transport
 
             road = (transport.lines_named(name)
                     if transport.available() else None)

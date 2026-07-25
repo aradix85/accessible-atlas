@@ -26,7 +26,7 @@ from pyproj import Geod
 from shapely.geometry import Point
 from shapely.ops import nearest_points
 
-from atlasexplorer.paths import DATA_DIR
+from accessibleatlas.paths import DATA_DIR
 
 GEOD = Geod(ellps="WGS84")
 
@@ -192,12 +192,12 @@ def preload() -> None:
     _places()
     _disputed()
     try:
-        from atlasexplorer.data import places
+        from accessibleatlas.data import places
         places.warm()
     except (ImportError, OSError):
         pass
     try:
-        from atlasexplorer.data import transport
+        from accessibleatlas.data import transport
         transport.warm()
     except (ImportError, OSError):
         pass
@@ -286,20 +286,20 @@ def geodesic_length(geometry) -> float:
 
 def elevation(lat: float, lon: float) -> float | None:
     """Elevation in metres, offline. None when there is no data."""
-    from atlasexplorer.data import elevation as elev
+    from accessibleatlas.data import elevation as elev
     return elev.get(lat, lon).value
 
 
 def elevation_sourced(lat: float, lon: float):
     """Elevation with provenance. See data.elevation.Reading."""
-    from atlasexplorer.data import elevation as elev
+    from accessibleatlas.data import elevation as elev
     return elev.get(lat, lon)
 
 
 def elevation_batch(coords: list[tuple[float, float]]) -> list[float | None]:
     """Multiple elevations. Offline, so no batching advantage needed:
     50,000 lookups take about a second."""
-    from atlasexplorer.data import elevation as elev
+    from accessibleatlas.data import elevation as elev
     return [reading.value for reading in elev.batch(coords)]
 
 
@@ -351,7 +351,7 @@ def find_country(name: str) -> SearchHit | None:
 def find_place(name: str, limit: int = 5) -> list[SearchHit]:
     """Find a place. Also matches local-language names: "Den Haag"
     finds "The Hague", because GeoNames stores English primary names."""
-    from atlasexplorer.data import places as pl
+    from accessibleatlas.data import places as pl
 
     hits = pl.search(name, limit)
     if hits:
@@ -386,8 +386,8 @@ def describe(lat: float, lon: float, *, n_places: int = 3,
              min_pop: int = 0
              ) -> PointDescription:
     """Query every layer for a point. This is the core function."""
-    from atlasexplorer.data import places as pl
-    from atlasexplorer.data import sources
+    from accessibleatlas.data import places as pl
+    from accessibleatlas.data import sources
 
     result = PointDescription(lat=lat, lon=lon)
     point = Point(lon, lat)
@@ -522,7 +522,7 @@ def describe(lat: float, lon: float, *, n_places: int = 3,
     # --- water: rivers, lakes, or which sea you are in
     if want_water:
         try:
-            from atlasexplorer.data import water as wtr
+            from accessibleatlas.data import water as wtr
             if wtr.available():
                 result.water_features = wtr.water_near(
                     lat, lon, n=2, max_km=60,
@@ -574,7 +574,7 @@ def describe(lat: float, lon: float, *, n_places: int = 3,
         except (ImportError, OSError):
             pass
         try:
-            from atlasexplorer.data import transport
+            from accessibleatlas.data import transport
             if transport.available():
                 # A fixed 12 km. Roads are dense enough that a wider
                 # search adds nothing you would walk to, and the quota
@@ -819,7 +819,7 @@ def transect(lat1: float, lon1: float, lat2: float, lon2: float,
     # --- water crossed, ordered along the route
     water: list[dict] = []
     try:
-        from atlasexplorer.data import water as wtr
+        from accessibleatlas.data import water as wtr
         if wtr.available():
             route = LineString([(lon, lat) for lat, lon in coords])
             water = [{"name": name, "kind": kind, "at_m": fraction * total_m}
@@ -830,7 +830,7 @@ def transect(lat1: float, lon1: float, lat2: float, lon2: float,
     # --- roads and railways crossed, where they have been fetched
     ways: list[dict] = []
     try:
-        from atlasexplorer.data import transport
+        from accessibleatlas.data import transport
         if transport.available():
             route = LineString([(lon, lat) for lat, lon in coords])
             ways = [{"name": name, "kind": label,
