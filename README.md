@@ -198,7 +198,7 @@ z s c        southwest  south  southeast
 | `Ctrl+Enter` | zoom into a town, or back out again |
 | `Alt+Left` `Alt+Right` | back and forward through history |
 | `Ctrl+Space` | say position: the full line, always |
-| `Ctrl+D` | full description of this spot |
+| `Ctrl+D` | full description; press again to go deeper |
 | `Ctrl+Y` | why this answer: the thresholds behind it |
 | `Ctrl+K` | what this step size shows |
 | `L` | what lies ahead, without walking there |
@@ -215,6 +215,9 @@ z s c        southwest  south  southeast
 | `Ctrl+M` | set a bookmark |
 | `Ctrl+J` | go to a bookmark |
 | `Ctrl+H` | where have I been |
+| `Ctrl+E` | find in what has been said |
+| `F3` | find next |
+| `Ctrl+S` | save this session to a file |
 | `Ctrl+Shift+T` | travel to the selected observation |
 | `Ctrl+Shift+P` | every command, with its shortcut |
 | `Ctrl+Q` | quit |
@@ -403,6 +406,15 @@ the map hears only silence, and silence sounds exactly like emptiness.
 
 **Elevation resolution.** See above.
 
+**How much you asked for.** The full description runs to about thirty
+lines, which is a lot to hear when you wanted one thing. Ctrl+D gives
+where you are: the containment path, the height, the nearest place.
+Pressing it again adds what is arranged around you, islands through
+water. A third press adds the record: coordinates, which layer answered,
+memberships, notes. Every level but the last says that there is more,
+because a second key nobody is told about is the same as not having one.
+Moving starts over.
+
 **Its own thresholds.** Ctrl+Y explains the line you just heard: which
 settlement was named and how many closer ones the scale left out, which
 layer answered for height and whether a 90 m tile exists here, why a
@@ -410,6 +422,15 @@ section is absent. Ctrl+K states the same rules ahead of time, as what
 this scale shows. The rules were always there, in three tables in three
 files, applied silently. The only way to learn them was to read this
 file, once, before you had anything to attach them to.
+
+**What you did.** The observations list is the record of a session, and
+Ctrl+S writes it to a file. That is the one thing this tool produces
+worth keeping: not an answer but a reading. It is also the practical way
+to report friction, since "here I had to stop and think" is hard to
+reconstruct afterwards and trivial to point at in a file. Ctrl+E
+searches the list and F3 walks the matches, without rebuilding it: with
+a screen reader, losing your place in a long list is the expensive
+thing.
 
 **Where the data runs out.** The Data menu says what is installed,
 which areas you have crossed that have only the coarse layer along with

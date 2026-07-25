@@ -28,6 +28,8 @@ Requires wxPython:  pip install wxPython
 from __future__ import annotations
 
 import sys
+import time
+from pathlib import Path
 
 try:
     import wx
@@ -52,7 +54,8 @@ ID_BASE = 4000
     ID_FOCUS_DETAILS, ID_SAY_POSITION, ID_TRAVEL_TO, ID_CLEAR,
     ID_TRANSECT, ID_ZOOM_IN, ID_LANDMARKS, ID_COMMANDS, ID_COVERAGE,
     ID_WHY, ID_SCALE, ID_DATA_STATUS, ID_INSPECT,
-) = range(ID_BASE, ID_BASE + 41)
+    ID_FIND, ID_FIND_NEXT, ID_SAVE,
+) = range(ID_BASE, ID_BASE + 44)
 
 MENU_DIRECTIONS = {
     ID_NORTH: 0.0, ID_NORTHEAST: 45.0, ID_EAST: 90.0,
@@ -60,7 +63,13 @@ MENU_DIRECTIONS = {
     ID_WEST: 270.0, ID_NORTHWEST: 315.0,
 }
 
-MAX_OBSERVATIONS = 500
+# A long session, not a short one. The cap exists so the list control
+# stays responsive, and dropping the oldest lines is the least bad way
+# to hold it; but the list is also the record of where you have been, so
+# it should reach further than an afternoon. What is dropped is counted,
+# because a saved trace that quietly starts in the middle would be read
+# as the whole session.
+MAX_OBSERVATIONS = 5000
 
 
 class AtlasFrame(wx.Frame if wx else object):  # type: ignore[misc]
@@ -80,6 +89,8 @@ class AtlasFrame(wx.Frame if wx else object):  # type: ignore[misc]
 
         self.session = Session(lat, lon)
         self.positions: list[tuple[float, float] | None] = []
+        self.dropped = 0
+        self.last_search = ""
 
         self._build_layout()
         self._build_menu()
@@ -200,9 +211,14 @@ class AtlasFrame(wx.Frame if wx else object):  # type: ignore[misc]
         data.Append(ID_DATA_STATUS, "What is &installed")
         data.Append(ID_COVERAGE, "&Coverage of where I have been")
         data.Append(ID_INSPECT, "Inspect this &point, layer by layer")
+        data.AppendSeparator()
+        data.Append(ID_SAVE, "&Save this session to a file...\tCtrl+S")
         bar.Append(data, "&Data")
 
         view = wx.Menu()
+        view.Append(ID_FIND, "&Find in what has been said...\tCtrl+E")
+        view.Append(ID_FIND_NEXT, "Find &next\tF3")
+        view.AppendSeparator()
         view.Append(ID_COMMANDS, "All &commands...\tCtrl+Shift+P")
         view.Append(ID_TRAVEL_TO,
                     "&Travel to selected observation\tCtrl+Shift+T")
@@ -268,6 +284,9 @@ class AtlasFrame(wx.Frame if wx else object):  # type: ignore[misc]
             ID_FOCUS_MAP: lambda _e: self.map_view.SetFocus(),
             ID_FOCUS_LIST: lambda _e: self.observations.SetFocus(),
             ID_FOCUS_DETAILS: lambda _e: self.details.SetFocus(),
+            ID_FIND: lambda _e: self.ask_find(),
+            ID_FIND_NEXT: lambda _e: self.find_next(),
+            ID_SAVE: lambda _e: self.save_session(),
             ID_CLEAR: lambda _e: self.clear_observations(),
             wx.ID_ABOUT: lambda _e: self.show_about(),
             wx.ID_EXIT: lambda _e: self.Close(),
@@ -298,6 +317,7 @@ class AtlasFrame(wx.Frame if wx else object):  # type: ignore[misc]
         if self.observations.GetCount() > MAX_OBSERVATIONS:
             self.observations.Delete(0)
             self.positions.pop(0)
+            self.dropped += 1
         last = self.observations.GetCount() - 1
         self.observations.SetSelection(last)
         self.observations.EnsureVisible(last)
@@ -354,7 +374,90 @@ class AtlasFrame(wx.Frame if wx else object):  # type: ignore[misc]
     def clear_observations(self) -> None:
         self.observations.Clear()
         self.positions.clear()
+        self.dropped = 0
         self.observe(phrasing.MESSAGES["cleared"])
+
+    # ------------------------------------------------- reading it back
+    def ask_find(self) -> None:
+        """Search what has been said, from the top.
+
+        A search rather than a filter. Filtering would rebuild the list
+        and lose your place in it, and with a screen reader losing your
+        place in a long list is the expensive thing. Moving the
+        selection keeps the trace intact and lets Find next walk the
+        matches.
+        """
+        if not self.observations.GetCount():
+            self.observe(phrasing.MESSAGES["nothing_to_find"])
+            return
+        wanted = self._ask(*phrasing.PROMPTS["find"])
+        if not wanted:
+            return
+        self.last_search = wanted
+        self._select_match(start=0)
+
+    def find_next(self) -> None:
+        if not self.last_search:
+            self.observe(phrasing.MESSAGES["no_search_yet"])
+            return
+        self._select_match(start=self.observations.GetSelection() + 1)
+
+    def _matches(self) -> list[int]:
+        wanted = self.last_search.lower()
+        return [index for index in range(self.observations.GetCount())
+                if wanted in self.observations.GetString(index).lower()]
+
+    def _select_match(self, start: int) -> None:
+        """Select the first match at or after start, wrapping around."""
+        matches = self._matches()
+        if not matches:
+            self.observe(phrasing.MESSAGES["no_match"])
+            return
+        # Wrap rather than stop. The list is a trace you read in circles
+        # as often as end to end, and refusing at the bottom would mean
+        # going back to the top by hand every time.
+        found = next((index for index in matches if index >= start),
+                     matches[0])
+        self.observations.SetSelection(found)
+        self.observations.EnsureVisible(found)
+        self.observations.SetFocus()
+        self.SetStatusText(
+            phrasing.found_at(matches.index(found) + 1, len(matches)), 0)
+
+    def save_session(self) -> None:
+        """Write the trace to a file.
+
+        The observation list is the record of where you have been and
+        what was said about it. Kept only in memory it dies with the
+        window, which is a waste of the one thing this tool produces
+        that is worth keeping: not an answer, a reading.
+
+        It is also the honest way to report friction. "Here I had to
+        stop and think" is hard to reconstruct afterwards and trivial to
+        point at in a file.
+        """
+        count = self.observations.GetCount()
+        if not count:
+            self.observe(phrasing.MESSAGES["nothing_to_export"])
+            return
+        with wx.FileDialog(
+                self, *phrasing.PROMPTS["save"],
+                wildcard="Text files (*.txt)|*.txt",
+                style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as dialog:
+            dialog.SetFilename(phrasing.session_filename(
+                time.strftime("%Y-%m-%d-%H%M")))
+            if dialog.ShowModal() != wx.ID_OK:
+                return
+            path = dialog.GetPath()
+        lines = phrasing.session_heading(time.strftime("%Y-%m-%d %H:%M"))
+        lines += [self.observations.GetString(index)
+                  for index in range(count)]
+        try:
+            Path(path).write_text("\n".join(lines) + "\n", encoding="utf-8")
+        except OSError as exc:
+            self.observe(phrasing.could_not_save(exc.strerror or ""))
+            return
+        self.observe(phrasing.saved_to(path, count, self.dropped))
 
     def say_position(self) -> None:
         # Always the whole line: this is the command you reach for

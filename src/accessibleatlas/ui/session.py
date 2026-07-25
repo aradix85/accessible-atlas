@@ -81,6 +81,10 @@ class Session:
         self._previous = None       # last described point, for diffs
         self._previous_at: tuple[float, float] | None = None
         self._previous_line: str | None = None
+        # How deep the last full description went, and where. Asking
+        # again at the same spot goes deeper; moving starts over.
+        self._detail_level = 0
+        self._detail_at: tuple[float, float] | None = None
         self.history.visit(lat, lon, "start")
 
     # ------------------------------------------------------------ state
@@ -179,8 +183,30 @@ class Session:
         self._previous_line = None
 
     def details(self) -> list[str]:
-        """Full description, one entry per line."""
-        return phrasing.block_full(self.describe(brief=False))
+        """Full description, deepening each time it is asked for here.
+
+        Thirty lines is a lot to hear when you wanted one thing, and
+        putting the rest behind a second key was the wrong trade too:
+        you would never learn it was there. So the same key goes deeper,
+        and every level short of the last says that it can.
+
+        Moving resets it. A depth you chose for one spot is not a
+        setting you meant to keep.
+        """
+        here = (self.lat, self.lon)
+        if here == self._detail_at:
+            self._detail_level = min(self._detail_level + 1,
+                                     phrasing.DETAIL_LEVELS)
+        else:
+            self._detail_level = 1
+            self._detail_at = here
+        return phrasing.block_full(self.describe(brief=False),
+                                   self._detail_level)
+
+    @property
+    def detail_level(self) -> int:
+        """How deep the last description went. Zero before the first."""
+        return self._detail_level
 
     # ------------------------------------------------------ explanation
     def why(self) -> list[str]:

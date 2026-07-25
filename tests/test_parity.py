@@ -58,6 +58,7 @@ NOT_A_COMMAND = {
     "where_am_i",        # a label for transect headings
     "scale",             # scale_report is the readable form
     "min_pop",           # part of scale
+    "detail_level",      # how deep details() went; read by tests
 }
 
 

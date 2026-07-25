@@ -107,6 +107,27 @@ class TestAccessibilityRules:
         # the list only reacts to Enter, not to selection changes
         assert "EVT_LISTBOX," not in SOURCE
 
+    def test_search_moves_the_selection_rather_than_rebuilding(self):
+        """Filtering would rebuild the list and lose your place in it.
+
+        With a screen reader, losing your place in a long list is the
+        expensive thing: the trace is read in circles as often as end to
+        end. Selecting a match keeps every line where it was.
+        """
+        search = SOURCE[SOURCE.index("def _select_match("):
+                        SOURCE.index("def save_session(")]
+        assert "SetSelection" in search
+        assert "EnsureVisible" in search
+        for rebuilding in ("Clear()", "Delete(", "Set(", "InsertItems"):
+            assert rebuilding not in search, \
+                f"searching rebuilds the list with {rebuilding}"
+
+    def test_what_the_cap_dropped_is_counted(self):
+        """A saved trace that quietly starts in the middle would be read
+        as the whole session."""
+        assert "self.dropped += 1" in SOURCE
+        assert "self.dropped)" in SOURCE
+
     def test_no_custom_drawing(self):
         """Custom-drawn widgets are invisible to screen readers."""
         for forbidden in ("wx.PaintDC", "EVT_PAINT", "wx.GraphicsContext",

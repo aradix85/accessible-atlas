@@ -7,6 +7,28 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [0.2.0b2] - beta
 
+### Added, after the first round
+
+- **Depth on one key.** The full description ran to about thirty lines
+  whatever you wanted from it. Ctrl+D now gives where you are, again
+  adds what is arranged around you, again adds the record. Each level
+  but the last says that there is more, because a second key nobody is
+  told about is the same as not having one. Moving starts over: a depth
+  chosen for one spot is not a setting.
+- **Saving a session**, Ctrl+S. The observations list is the record of
+  where you have been and what was said about it, and kept only in
+  memory it died with the window. It is also the practical way to report
+  friction: "here I had to stop and think" is hard to reconstruct and
+  trivial to point at in a file. What the cap has already dropped is
+  counted and stated, since a trace that quietly starts in the middle
+  would be read as the whole session.
+- **Finding in what has been said**, Ctrl+E and F3. A search rather than
+  a filter: filtering would rebuild the list and lose your place in it,
+  and with a screen reader that is the expensive thing.
+- The observation cap goes from 500 to 5000. The list is a record, not a
+  scrollback, and it should reach further than an afternoon.
+
+
 ### Removed
 
 - **The console interface.** It began as a first test version and stayed,

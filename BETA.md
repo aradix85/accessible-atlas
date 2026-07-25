@@ -60,11 +60,19 @@ Crossing from land to water says `at sea`. Two words. Is that enough of
 an event, given that everything else about the answer changes at once:
 no elevation, no province, a coast bearing instead of a border?
 
-**6. The full description is around thirty lines.**
+**6. ~~The full description is around thirty lines.~~ Changed, and now
+the question is whether the split is in the right place.**
 
-It is grouped and each group is labelled, so a screen reader can be
-stepped through it. But it is a lot to hear when you wanted one thing.
-Should it be shorter by default with the rest behind a second key?
+It is three depths on one key now. Ctrl+D gives where you are, again
+adds what is arranged around you, again adds the record. The reason it
+is the same key rather than a second one is that a second key has to be
+learned before it can help, and this one announces itself.
+
+What is not settled is the cut. Level one is the containment path, the
+height and the nearest place; the border and the water sit at level two.
+On the coast that may be exactly wrong, since the coast is the thing
+that orients you there. If you find yourself pressing Ctrl+D twice by
+reflex in some kind of place and never in another, that is the answer.
 
 ## What is known to be rough
 
@@ -97,5 +105,11 @@ Should it be shorter by default with the rest behind a second key?
 Run it for an hour and note where you hesitated. Not what you would
 change: where you had to work something out. Then say what you were
 trying to do at that moment.
+
+Ctrl+S saves the session to a file, which makes that concrete: send the
+trace and say which line you were on. Two keys in it are worth reading
+as signals rather than commands. Ctrl+Space means you had lost the
+thread. Ctrl+Y means an answer surprised you. Where those cluster is
+where the design is not carrying its weight.
 
 Issues, or the accessibility template in `.github/ISSUE_TEMPLATE`.

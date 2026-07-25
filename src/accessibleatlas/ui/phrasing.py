@@ -221,6 +221,44 @@ def nothing_to_follow(name: str, country: str | None) -> str:
             f"that name.")
 
 
+def found_at(index: int, total: int) -> str:
+    """Where a search landed.
+
+    The position is said because the list is long and read serially:
+    "match 3 of 11" is the only way to know whether it is worth pressing
+    again, and a screen reader announcing the item alone does not carry
+    it.
+    """
+    return f"Match {index} of {total}."
+
+
+def saved_to(path: str, count: int, dropped: int) -> str:
+    """What was written, and honestly how much of it.
+
+    The list is capped, so a long session loses its oldest lines. A
+    saved trace that quietly starts in the middle would be worse than
+    no trace at all: you would read it as the whole session.
+    """
+    line = f"Saved {count} observations to {path}."
+    if dropped:
+        line += (f" The first {dropped} had already been dropped from "
+                 f"the list and are not in it.")
+    return line
+
+
+def session_heading(when: str) -> list[str]:
+    return [f"Accessible Atlas, session of {when}", ""]
+
+
+def session_filename(stamp: str) -> str:
+    return f"atlas-session-{stamp}.txt"
+
+
+def could_not_save(reason: str) -> str:
+    detail = f": {reason}" if reason else ""
+    return f"Could not save the session{detail}."
+
+
 def step_at_edge(edge: str) -> str:
     return f"Step size already at its {edge}."
 
@@ -338,11 +376,30 @@ def block_coverage(thin_regions: set[str], countries: set[str],
     return lines
 
 
-def block_full(description: PointDescription) -> list[str]:
-    """Full description, line by line. For the enter key.
+DETAIL_LEVELS = 3
+
+
+def block_full(description: PointDescription,
+               level: int = DETAIL_LEVELS) -> list[str]:
+    """Full description, line by line. For the details key.
 
     Returned as separate lines so a braille display can step through
     them one at a time rather than receiving one long paragraph.
+
+    Three depths, because thirty lines is a lot to hear when you wanted
+    one thing, and hiding the rest behind a second key was the wrong
+    trade too: you would never learn it was there. Pressing the same key
+    again goes deeper, and each level says that it can.
+
+      1  where you are: the containment path, height, nearest places.
+         The answer to the question as usually asked.
+      2  what is arranged around you: islands, districts, landmarks,
+         roads, the border or coast, water.
+      3  the record: coordinates, which layer answered, memberships,
+         coverage, notes. Rarely wanted, never guessed at.
+
+    Disputed territory sits at level one whatever its size. The base map
+    picks a side and that is not a detail.
     """
     lines: list[str] = []
 
@@ -375,7 +432,7 @@ def block_full(description: PointDescription) -> list[str]:
                     f", in the {description.admin1_bearing.compass} of it")
             lines.append(
                 f"Region: {description.admin1}{kind}{where_within}")
-        if description.memberships:
+        if description.memberships and level >= 3:
             # A separate line, not part of the path above: these are
             # memberships, not places you are inside.
             lines.append("Member of: "
@@ -389,91 +446,84 @@ def block_full(description: PointDescription) -> list[str]:
                      "sources may show this differently.")
 
     lines.append(f"Elevation: {format_elevation(description.elevation_m)}")
-    if description.elevation_source and description.elevation_resolution:
+    if (level >= 3 and description.elevation_source
+            and description.elevation_resolution):
         lines.append(f"  Source: {description.elevation_source}, "
                      f"resolution {description.elevation_resolution}")
 
-    if description.islands:
-        here = description.islands[0]
-        if here.distance_m < 3000:
-            lines.append(f"Island: {here.name}")
-            others = description.islands[1:]
-        else:
-            others = description.islands
-        if others:
-            lines.append("Islands around you:")
-            lines.extend(
-                f"  {island.name}, "
-                f"{format_distance(island.distance_m)} "
-                f"to the {island.compass}"
-                for island in others)
-
-    if description.districts:
-        where = description.inside_town or "here"
-        lines.append(f"Districts of {where}:")
-        lines.extend(
-            f"  {part.name}, "
-            f"{format_distance(part.distance_m)} "
-            f"to the {part.compass}"
-            for part in description.districts)
-
-    if description.landmarks:
-        lines.append("Landmarks:")
-        lines.extend(
-            f"  {mark.name} ({mark.label}), "
-            f"{format_distance(mark.distance_m)} "
-            f"to the {mark.compass}"
-            for mark in description.landmarks)
-
-    if description.ways:
-        lines.append("Roads and railways:")
-        lines.extend(
-            f"  {way.name} ({way.label}), "
-            f"{format_distance(way.distance_m)} "
-            f"to the {way.compass}"
-            for way in description.ways)
-
-    if description.nearest_border:
-        border = description.nearest_border
-        distance = format_distance(border.bearing.distance_m)
-        if border.is_coast:
-            whose = f" of {border.neighbour}" if border.neighbour else ""
-            lines.append(f"Coast{whose}: {distance} to the "
-                         f"{border.bearing.compass}")
-        else:
-            lines.append(f"Border with {border.neighbour}: {distance} "
-                         f"to the {border.bearing.compass}")
-
-    if description.water_features:
-        lines.append("Water:")
-        for water in description.water_features:
-            if water.contains:
-                lines.append(f"  {water.name} ({water.kind}), you are in it")
-            else:
-                lines.append(f"  {water.name} ({water.kind}), "
-                             f"{format_distance(water.distance_m)} to the "
-                             f"{water.compass}")
-
     if description.nearest_places:
         source = (f" (source: {description.places_source})"
-                  if description.places_source else "")
+                  if description.places_source and level >= 3 else "")
         lines.append(f"Nearest places{source}:")
-        lines.extend("  " + line_place(p)
-                     for p in description.nearest_places)
+        wanted = description.nearest_places[:1 if level < 2 else None]
+        lines.extend("  " + line_place(p) for p in wanted)
 
-    # Coordinates last, not first. They answer a question you rarely
-    # have: you need them to come back to a spot, to pass it on, or to
-    # check another source. Precision is not the same as wanted, and
-    # ordering by precision put the least-asked line at the top.
-    lines.append(
-        "Position: "
-        f"{format_coordinate(description.lat, True)}, "
-        f"{format_coordinate(description.lon, False)}")
+    if level >= 2:
+        if description.islands:
+            here = description.islands[0]
+            if here.distance_m < 3000:
+                lines.append(f"Island: {here.name}")
+                others = description.islands[1:]
+            else:
+                others = description.islands
+            if others:
+                lines.append("Islands around you:")
+                lines.extend(
+                    f"  {island.name}, "
+                    f"{format_distance(island.distance_m)} "
+                    f"to the {island.compass}"
+                    for island in others)
 
-    if description.coverage_warning:
-        lines.append(description.coverage_warning)
+        if description.districts:
+            where = description.inside_town or "here"
+            lines.append(f"Districts of {where}:")
+            lines.extend(
+                f"  {part.name}, "
+                f"{format_distance(part.distance_m)} "
+                f"to the {part.compass}"
+                for part in description.districts)
 
-    lines.extend(f"Note: {note}" for note in description.notes)
+        if description.landmarks:
+            lines.append("Landmarks:")
+            lines.extend("  " + line_landmark(mark)
+                         for mark in description.landmarks)
+
+        if description.ways:
+            lines.append("Roads and railways:")
+            lines.extend("  " + line_landmark(way)
+                         for way in description.ways)
+
+        if description.nearest_border:
+            border = description.nearest_border
+            distance = format_distance(border.bearing.distance_m)
+            if border.is_coast:
+                whose = f" of {border.neighbour}" if border.neighbour else ""
+                lines.append(f"Coast{whose}: {distance} to the "
+                             f"{border.bearing.compass}")
+            else:
+                lines.append(f"Border with {border.neighbour}: {distance} "
+                             f"to the {border.bearing.compass}")
+
+        if description.water_features:
+            lines.append("Water:")
+            lines.extend("  " + line_water(water)
+                         for water in description.water_features)
+
+    if level >= 3:
+        # Coordinates last, not first. They answer a question you rarely
+        # have: you need them to come back to a spot, to pass it on, or
+        # to check another source. Precision is not the same as wanted,
+        # and ordering by precision put the least-asked line at the top.
+        lines.append(
+            "Position: "
+            f"{format_coordinate(description.lat, True)}, "
+            f"{format_coordinate(description.lon, False)}")
+        if description.coverage_warning:
+            lines.append(description.coverage_warning)
+        lines.extend(f"Note: {note}" for note in description.notes)
+
+    if level < DETAIL_LEVELS:
+        lines.append(MESSAGES["more_detail"])
     return lines
 
 
@@ -884,6 +934,8 @@ PROMPTS = {
     "bookmark_name": ("Name for this spot:", "Set bookmark"),
     "bookmark_go": ("Go to bookmark:", "Bookmarks"),
     "choose_place": ("Several matches:", "Choose a place"),
+    "find": ("Find in what has been said:", "Find"),
+    "save": ("Save this session as:", "Save session"),
     "follow": ("Follow which line?", "Follow a line"),
 }
 
@@ -905,6 +957,12 @@ MESSAGES = {
     "no_landmarks": "Nothing to steer by nearby.",
     "landmark_heading": "Landmarks in the area:",
     "not_in_a_country": "You are not in a country.",
+    "more_detail": "Press again for more.",
+    "deepest_detail": "That is everything.",
+    "nothing_to_find": "Nothing said yet to search.",
+    "no_match": "No observation matches that.",
+    "no_search_yet": "Nothing to find again: search first.",
+    "nothing_to_export": "Nothing said yet to save.",
 }
 
 

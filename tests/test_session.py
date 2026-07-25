@@ -83,7 +83,7 @@ class TestOutput:
         details = state.details()
         assert isinstance(details, list)
         assert all("\n" not in line for line in details)
-        assert any("Position" in line for line in details)
+        assert any("Elevation" in line for line in details)
 
     def test_look_ahead(self):
         state = session.Session(52.10, 5.80)
@@ -348,3 +348,63 @@ class TestOutputShape:
         state = session.Session(52.0705, 4.3007)
         for azimuth in (0.0, 90.0, 180.0, 270.0):
             assert len(state.move(azimuth)) < BRIEF_LINE_LIMIT
+
+
+class TestDetailDepth:
+    """Thirty lines at once is a lot when you wanted one thing.
+
+    The same key goes deeper instead. What these check is that it does
+    deepen, that it stops, that it says there is more, and that moving
+    starts over: a depth chosen for one spot is not a setting.
+    """
+
+    def test_first_ask_is_short(self):
+        state = session.Session(52.0705, 4.3007)
+        assert len(state.details()) < 12
+
+    def test_asking_again_goes_deeper(self):
+        state = session.Session(52.0705, 4.3007)
+        first = state.details()
+        second = state.details()
+        assert len(second) > len(first)
+
+    def test_the_deepest_level_carries_the_record(self):
+        from accessibleatlas.ui.phrasing import DETAIL_LEVELS
+
+        state = session.Session(52.0705, 4.3007)
+        for _ in range(DETAIL_LEVELS):
+            deepest = state.details()
+        assert any("Position" in line for line in deepest)
+
+    def test_it_stops_deepening(self):
+        from accessibleatlas.ui.phrasing import DETAIL_LEVELS
+
+        state = session.Session(52.0705, 4.3007)
+        for _ in range(DETAIL_LEVELS + 4):
+            state.details()
+        assert state.detail_level == DETAIL_LEVELS
+
+    def test_every_level_but_the_last_says_there_is_more(self):
+        """Hiding the rest behind a key you are never told about is
+        the same as not having it."""
+        from accessibleatlas.ui.phrasing import DETAIL_LEVELS, MESSAGES
+
+        state = session.Session(52.0705, 4.3007)
+        for level in range(1, DETAIL_LEVELS + 1):
+            lines = state.details()
+            says_more = MESSAGES["more_detail"] in lines
+            assert says_more == (level < DETAIL_LEVELS)
+
+    def test_moving_starts_over(self):
+        state = session.Session(52.0705, 4.3007)
+        state.details()
+        state.details()
+        state.move(0)
+        state.details()
+        assert state.detail_level == 1
+
+    def test_the_shallow_level_still_answers_where_am_i(self):
+        state = session.Session(52.0705, 4.3007)
+        text = " ".join(state.details())
+        assert "Netherlands" in text
+        assert "Elevation" in text
