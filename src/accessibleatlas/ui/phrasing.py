@@ -221,18 +221,6 @@ def nothing_to_follow(name: str, country: str | None) -> str:
             f"that name.")
 
 
-def block_choices(labels: list[str]) -> list[str]:
-    """A numbered list to pick from, for the console.
-
-    The graphical interface gets a choice dialog, where the screen
-    reader arrows through the options. A console has no such control, so
-    the options are numbered and read out, which is the same offer in
-    the medium available. What matters is that both ask.
-    """
-    return [PROMPTS["choose_place"][0]] + [
-        f"  {index}. {label}" for index, label in enumerate(labels, 1)]
-
-
 def step_at_edge(edge: str) -> str:
     return f"Step size already at its {edge}."
 
@@ -602,17 +590,28 @@ def block_transect(result: dict, origin: str, destination: str
 
 # --------------------------------------------------------------- blocks
 
-def working(action: str, direction: str) -> str:
-    """Said before slow work starts.
+# Said before slow work starts. Looking ahead walks forty points,
+# following a line describes one per step, and a transect does sixty.
+# With a screen reader an unexplained silence is indistinguishable from
+# a program that has stopped, so the wait gets a sentence. It has to be
+# spoken before the work and not with the result, which in wx means
+# announcing, returning, and doing the work on the next turn of the
+# event loop.
 
-    Looking ahead walks forty points and takes a moment. With a screen
-    reader an unexplained silence is indistinguishable from a program
-    that has stopped, so the wait gets a sentence. Only the console can
-    use this: a wx handler does not repaint until it returns, so there
-    the announcement would arrive with the answer it was meant to
-    precede.
-    """
-    return f"{action} {direction}..."
+def working_look(direction: str) -> str:
+    return f"Looking {direction}..."
+
+
+def working_profile(direction: str) -> str:
+    return f"Reading the profile {direction}..."
+
+
+def working_transect(name: str) -> str:
+    return f"Working out what lies between here and {name}..."
+
+
+def working_follow(name: str) -> str:
+    return f"Following {name}..."
 
 
 def block_look(observations: list, direction: str,
@@ -891,102 +890,23 @@ PROMPTS = {
 MESSAGES = {
     "not_a_number": "That is not a number.",
     "nothing_selected": "Nothing selected.",
-    "choose_number": "Number, or enter to cancel: ",
     "no_location": "That observation has no location.",
     "no_earlier": "No earlier place.",
     "no_later": "No later place.",
     "no_bookmarks": "No bookmarks yet.",
+    "bookmark_needs_name": "Give the bookmark a name.",
     "no_follow": "Nothing to follow from here: no land border, no named "
                  "river, no road fetched.",
     "cleared": "Observations cleared.",
     "no_town": "No town nearby.",
     "no_water_layer": "Water layers not installed.",
     "no_water": "No water nearby.",
-    "no_landmarks": "Nothing to steer by nearby.",
     "water_heading": "Water in the area:",
+    "no_landmarks": "Nothing to steer by nearby.",
     "landmark_heading": "Landmarks in the area:",
     "not_in_a_country": "You are not in a country.",
-    "nowhere_yet": "Nowhere yet.",
-    "unknown_command": "Unknown command. Press h for help.",
-    "goodbye": "Goodbye.",
-    "greeting": "Atlas Explorer. Press h for help, x to quit.",
-    "greeting_keys": "Atlas Explorer. Arrow keys to move, h for help, "
-                     "x to quit.",
-    "bookmark_needs_name": "Give the bookmark a name.",
 }
 
-# The console asks for an argument when a command is given without one.
-# One table, used both to prompt and to explain, so a command cannot be
-# accepted without something to say about it. A missing entry here used
-# to be a crash: "t" was a known command with no prompt, and pressing it
-# on Windows ended the session with a traceback.
-ARGUMENT_HINTS = {
-    "g": ("country", "Give a country: g Ukraine"),
-    "p": ("place", "Give a place: p Kharkiv"),
-    "b": ("border, river or road", "Give a line to follow: b Rhine"),
-    "f": ("place", "Give a place: f Kharkiv"),
-    "m": ("bookmark name", "Give a name: m home"),
-    "j": ("bookmark", "Give a bookmark: j home"),
-    "r": ("radius in km", "Give a radius in kilometres: r 50"),
-    "t": ("place", "Give a place: t Basel"),
-}
-
-
-def argument_prompt(letter: str) -> str:
-    return f"{ARGUMENT_HINTS[letter][0]}? type and press enter:"
-
-
-def argument_hint(letter: str) -> str:
-    return ARGUMENT_HINTS[letter][1]
-
-
-# The console help, grouped by the three questions the tool is built
-# around, so the help and the menu bar teach the same model.
-HELP = [
-    "Moving:",
-    "  w a s d      north west south east",
-    "  q e z c      the four diagonals",
-    "  + and -      step size, 250 m to 1000 km",
-    "  , and .      back and forward through history",
-    "  i            zoom into a town, or back out again",
-    "",
-    "Where am I:",
-    "  enter        full description of this spot",
-    "  y            why this answer: the thresholds behind it",
-    "  S            what this step size shows",
-    "",
-    "What is around me:",
-    "  l            what lies ahead, without walking there",
-    "  v            elevation profile",
-    "  k            water in the area",
-    "  u            landmarks: stations, airports, bridges",
-    "  r <km>       places within that many kilometres",
-    "",
-    "How does this connect:",
-    "  t <place>    what lies between here and there",
-    "  f <place>    how far is it to",
-    "  b <name>     follow a border, a river or a road",
-    "  n            neighbouring countries with border length",
-    "",
-    "Going and remembering:",
-    "  g <country>  go to a country",
-    "  p <place>    go to a place",
-    "  m <name>     set a bookmark",
-    "  j <name>     go to a bookmark",
-    "  J            list all bookmarks",
-    "  H            where have I been",
-    "",
-    "Data:",
-    "  o            which areas lack fine data, and how to get it",
-    "  D            what is installed",
-    "  I            inspect this point, layer by layer",
-    "",
-    "  h  help        x  quit",
-]
-
-
-def block_help() -> list[str]:
-    return list(HELP)
 
 
 def country_not_found(name: str) -> str:

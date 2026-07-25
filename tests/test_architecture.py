@@ -35,7 +35,6 @@ class TestLayering:
             SRC / "data" / "water.py",
             SRC / "ui" / "phrasing.py",
             SRC / "ui" / "session.py",
-            SRC / "ui" / "explorer.py",
             SRC / "ui" / "gui.py",
         ]
         for path in offline:

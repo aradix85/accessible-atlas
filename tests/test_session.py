@@ -1,12 +1,17 @@
-"""Session state: shared by the console and the GUI.
+"""The session: everything the tool can answer.
 
-Testable without wxPython, which is the point of keeping it separate.
+Testable without wxPython, which is the point of keeping it separate,
+and the reason there is nothing left in the interface worth testing for
+behaviour. When there were two interfaces this file's twin drove the
+console and tested the logic through it; now the logic is tested where
+it lives.
 """
 
 from __future__ import annotations
 
 from accessibleatlas.core import navigate as nav
 from accessibleatlas.ui import session
+from conftest import needs_geonames
 
 
 class TestMovement:
@@ -184,3 +189,162 @@ class TestBookmarks:
         marks = nav.Bookmarks(tmp_path / "bm.json")
         state = session.Session(bookmarks=marks)
         assert "name" in state.set_bookmark("  ").lower()
+
+
+class TestExplainingItself:
+    """The tool has to be able to say why an answer looked like that.
+
+    These are the newest capabilities and the least worn in. What they
+    check is shape rather than wording: that the explanation names the
+    scale it applied, and that changing the scale says what changed
+    rather than only the new number.
+    """
+
+    def test_scale_report_names_the_step(self):
+        state = session.Session(52.0705, 4.3007)
+        lines = state.scale_report()
+        assert lines
+        assert "step" in lines[0].lower()
+
+    def test_scale_report_names_every_threshold(self):
+        state = session.Session(52.0705, 4.3007)
+        text = " ".join(state.scale_report()).lower()
+        for threshold in ("places", "relief", "roads"):
+            assert threshold in text
+
+    def test_scale_report_changes_with_the_step(self):
+        state = session.Session(52.0705, 4.3007)
+        coarse = state.scale_report()
+        for _ in range(4):
+            state.change_step(-1)
+        assert state.scale_report() != coarse
+
+    def test_step_change_says_what_changed(self):
+        """"Step: 10 kilometres" reports the number and hides the
+        effect. What moved is a threshold."""
+        state = session.Session(52.0705, 4.3007)
+        line = state.change_step(-2)
+        assert "step" in line.lower()
+        assert len(line) > len("Step 10 kilometres")
+
+    def test_why_explains_the_last_answer(self):
+        state = session.Session(52.0705, 4.3007)
+        state.summary()
+        lines = state.why()
+        assert lines[0].lower().startswith("why")
+        assert len(lines) > 3
+
+    def test_why_names_the_thresholds_it_applied(self):
+        state = session.Session(52.0705, 4.3007)
+        text = " ".join(state.why()).lower()
+        assert "places" in text
+        assert "elevation" in text
+
+    def test_why_survives_open_water(self):
+        """No country, no region, no elevation: the one place an
+        explanation built from a description would fall over."""
+        state = session.Session(54.5, 3.5)
+        assert state.why()
+
+    def test_why_costs_no_movement(self):
+        state = session.Session(52.0705, 4.3007)
+        lat, lon = state.lat, state.lon
+        state.why()
+        assert (state.lat, state.lon) == (lat, lon)
+
+
+class TestDataViews:
+    """Where the data runs out is a question the tool has to answer."""
+
+    def test_data_status_lists_what_is_installed(self):
+        state = session.Session()
+        assert state.data_status()
+
+    def test_inspect_point_reports_layer_by_layer(self):
+        state = session.Session(52.0705, 4.3007)
+        lines = state.inspect_point()
+        text = " ".join(lines).lower()
+        assert "elevation" in text
+        assert "source" in text
+
+    def test_coverage_report_is_never_silent(self):
+        state = session.Session(52.0705, 4.3007)
+        state.summary()
+        assert state.coverage_report()
+
+
+class TestFollowing:
+
+    def test_follow_a_border(self):
+        state = session.Session()
+        hit = state.find_country("Ukraine")
+        state.jump(hit.lat, hit.lon, hit.name)
+        text = " ".join(o.text for o in state.follow("Russia"))
+        assert "Border" in text
+
+    def test_follow_nothing_by_that_name(self):
+        state = session.Session(52.10, 5.80)
+        text = " ".join(o.text for o in state.follow("Atlantis")).lower()
+        assert "nothing to follow" in text
+
+    def test_follow_points_carry_coordinates(self):
+        """Enter on a line has to be able to travel there."""
+        state = session.Session()
+        hit = state.find_country("Ukraine")
+        state.jump(hit.lat, hit.lon, hit.name)
+        points = state.follow("Russia")[1:]
+        assert points and all(p.lat is not None for p in points)
+
+
+class TestZoom:
+
+    @needs_geonames
+    def test_zoom_in_then_out_returns_the_scale(self):
+        state = session.Session(52.0705, 4.3007)
+        step = state.step
+        state.toggle_zoom()
+        assert state.step < step
+        state.toggle_zoom()
+        assert state.step == step
+
+    def test_zoom_out_works_without_zooming_in_first(self):
+        """You can reach a town without having zoomed into it, and
+        being unable to get back out would be absurd."""
+        state = session.Session(52.0705, 4.3007)
+        state.step_index = session.TOWN_STEP_INDEX
+        state.toggle_zoom()
+        assert state.step_index > session.TOWN_STEP_INDEX
+
+
+class TestOutputShape:
+    """Every line has to work in speech and on a braille display.
+
+    These were the console's tests. They belong here: the shape of a
+    line is decided by phrasing and session, not by whichever thing
+    prints it.
+    """
+
+    def _every_line(self, state) -> list[str]:
+        lines = [state.summary(full=True)]
+        lines += state.details()
+        lines += state.scale_report()
+        lines += state.why()
+        lines += state.neighbours()
+        lines += [o.text for o in state.water()]
+        lines += [o.text for o in state.within(30)]
+        return lines
+
+    def test_no_newlines_inside_a_line(self):
+        state = session.Session(52.10, 5.80)
+        assert all("\n" not in line for line in self._every_line(state))
+
+    def test_no_empty_lines(self):
+        state = session.Session(52.10, 5.80)
+        assert all(line.strip() for line in self._every_line(state))
+
+    def test_movement_lines_fit_a_braille_display(self):
+        from accessibleatlas.ui.phrasing import BRIEF_LINE_LIMIT
+
+        state = session.Session(52.0705, 4.3007)
+        for azimuth in (0.0, 90.0, 180.0, 270.0):
+            assert len(state.move(azimuth)) < BRIEF_LINE_LIMIT

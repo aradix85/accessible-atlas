@@ -75,9 +75,9 @@ compressed. You explore anywhere and fetch detail where you go often.
 
 ## Install
 
-Windows with NVDA is what the graphical interface is built for: wxPython
-gives real Win32 controls, which is why a screen reader can navigate it
-at all. The console version runs anywhere.
+Windows with NVDA is what this is built for: wxPython gives real Win32
+controls, which is why a screen reader can navigate it at all. macOS
+works too; Linux has no wxPython wheels on PyPI.
 
 ```
 git clone https://github.com/aradix85/accessible-atlas
@@ -110,38 +110,40 @@ minute building a cache. After that it opens in two and a half seconds
 and answers in milliseconds.
 
 ```
-atlas-gui        # graphical interface
-atlas            # or the console version
+atlas-gui        # the atlas
 atlas-doctor     # check the installation
 atlas-data       # fetch or update the data
 ```
 
-Press `h` in the console or Ctrl+Shift+P in the interface for every
-command with its shortcut.
+Ctrl+Shift+P lists every command with its shortcut.
 
-## Two interfaces
+## One interface
 
-**`atlas-gui`** is the graphical one, and the better choice for most
-use. Every observation becomes a separate item in a list, which gives
-you three things a console cannot: normal screen reader navigation
+Windows with NVDA is what this is built for. wxPython gives real Win32
+controls, which is why a screen reader can navigate it at all: nothing
+is custom-drawn, so your reader already knows how to handle everything.
+It works on macOS too. There are no wxPython wheels on PyPI for Linux,
+so Linux needs a source build and is not claimed.
+
+Every observation becomes a separate item in a list, which gives you
+three things a scrolling console cannot: normal screen reader navigation
 through your observations, a clean braille line per item instead of a
-scrolling stream, and the ability to read back through where you have
-been without the map moving.
+stream, and the ability to read back through where you have been without
+the map moving.
 
-It uses real Win32 controls throughout, with no custom drawing, so your
-screen reader already knows how to handle everything. Requires wxPython
-(`pip install wxPython`).
+There used to be a console version as well. It began as a first test and
+stayed, and by the end it held a second copy of the whole tool: its own
+position, step ladder, history, zoom and wording. Two copies do what two
+copies do. `p Springfield` asked which one in the interface and quietly
+took the largest in the console; landmarks were queried with the relief
+threshold on one side and without it on the other; the whole "say only
+what changed" design existed in one of them. Merging them was the fix,
+and having one is what stops it coming back.
 
-**`atlas`** is the console version. Lighter, no extra dependency, and
-fine for unhurried exploration. Braille follows the review cursor, which
-works until you start moving quickly and new lines overwrite what you
-were reading.
-
-Both share the same logic; only the presentation differs. That is now
-true. It was a claim in this file while the console carried a second
-copy of the whole tool, which is why for a while `p Springfield` asked
-which one in the interface and quietly took the largest in the console.
-A test asserts the two reach the same set of capabilities.
+Two smaller things went with it. The console help was a hand-written
+list of every key, which had drifted four commands out of date. The
+interface builds its command list from the menu bar, so it cannot. And
+the README's key table no longer has to describe two of everything.
 
 ## GUI layout
 
@@ -181,7 +183,8 @@ memorised to be discoverable.
 ## Keys
 
 Movement uses WASD with the diagonals on the surrounding keys, so the
-layout matches the geographic directions:
+layout matches the geographic directions. The arrow keys do the same
+thing, and both work only while the map pane has focus:
 
 ```
 q w e        northwest  north  northeast
@@ -189,40 +192,40 @@ a   d        west              east
 z s c        southwest  south  southeast
 ```
 
-The console keys, and their shortcut in the interface:
+| Shortcut | Action |
+|---|---|
+| `Ctrl+Up` `Ctrl+Down` | step size, 250 m to 1000 km |
+| `Ctrl+Enter` | zoom into a town, or back out again |
+| `Alt+Left` `Alt+Right` | back and forward through history |
+| `Ctrl+Space` | say position: the full line, always |
+| `Ctrl+D` | full description of this spot |
+| `Ctrl+Y` | why this answer: the thresholds behind it |
+| `Ctrl+K` | what this step size shows |
+| `L` | what lies ahead, without walking there |
+| `V` | elevation profile |
+| `K` | water in the area |
+| `U` | landmarks: stations, airports, bridges |
+| `R` | places within a radius |
+| `N` | neighbouring countries with border lengths |
+| `Ctrl+T` | what lies between here and a place |
+| `Ctrl+F` | how far is it to |
+| `Ctrl+B` | follow a border, a river or a road |
+| `Ctrl+G` | go to a country |
+| `Ctrl+P` | go to a place |
+| `Ctrl+M` | set a bookmark |
+| `Ctrl+J` | go to a bookmark |
+| `Ctrl+H` | where have I been |
+| `Ctrl+Shift+T` | travel to the selected observation |
+| `Ctrl+Shift+P` | every command, with its shortcut |
+| `Ctrl+Q` | quit |
 
-| Key | Interface | Action |
-|---|---|---|
-| `+` `-` | Ctrl+Up, Ctrl+Down | step size, 250 m to 1000 km |
-| `,` `.` | Alt+Left, Alt+Right | back and forward through history |
-| `i` | Ctrl+Enter | zoom into a town, or back out again |
-| enter | Ctrl+D | full description of this spot |
-| `y` | Ctrl+Y | why this answer: the thresholds behind it |
-| `S` | Ctrl+K | what this step size shows |
-| `l` | L | what lies ahead, without walking there |
-| `v` | V | elevation profile |
-| `k` | K | water in the area |
-| `u` | U | landmarks: stations, airports, bridges |
-| `r <km>` | R | places within that many kilometres |
-| `t <place>` | Ctrl+T | what lies between here and there |
-| `f <place>` | Ctrl+F | how far is it to |
-| `b <name>` | Ctrl+B | follow a border, a river or a road |
-| `n` | N | neighbouring countries with border lengths |
-| `g <country>` | Ctrl+G | go to a country |
-| `p <place>` | Ctrl+P | go to a place |
-| `m <name>` | Ctrl+M | set a bookmark |
-| `j <name>` | Ctrl+J | go to a bookmark |
-| `J` | Bookmarks menu | list bookmarks |
-| `H` | Ctrl+H | where have I been |
-| `o` | Data menu | which areas lack fine data, and how to get it |
-| `D` | Data menu | what is installed |
-| `I` | Data menu | inspect this point, layer by layer |
-| `h` / `x` | Ctrl+Shift+P, Ctrl+Q | help / quit |
+The Data menu has no shortcuts: what is installed, coverage of where you
+have been, and inspect this point are things you go looking for rather
+than reach for mid-movement.
 
-A test compares this table against the commands the console actually
-accepts, in both directions. It was written because the table had gone
-four commands out of date, one of them the transect the section above is
-organised around.
+A test compares this table against the menu bar in both directions. It
+was written because the table had gone four commands out of date, one of
+them the transect the tool is organised around.
 
 ## Layout
 

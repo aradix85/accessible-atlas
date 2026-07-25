@@ -15,11 +15,9 @@ That pulls in geopandas, shapely, pyproj, rasterio, netCDF4 and
 wxPython. The last one is a large download but installs from a wheel on
 Windows without needing a compiler.
 
-If wxPython gives trouble, leave it out and use the console version:
-
-```
-pip install -e ".[elevation,fetch]"
-```
+wxPython is the interface, so it is not optional. It installs from a
+wheel on Windows and macOS without needing a compiler. On Linux there
+are no wheels on PyPI and it has to be built from source.
 
 ## 2. Fetch the data
 
@@ -55,8 +53,7 @@ exactly which source answered for that point.
 ## 4. Run it
 
 ```
-atlas-gui        graphical, recommended
-atlas            console
+atlas-gui
 ```
 
 ## First things to try

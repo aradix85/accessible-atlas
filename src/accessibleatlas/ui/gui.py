@@ -233,8 +233,12 @@ class AtlasFrame(wx.Frame if wx else object):  # type: ignore[misc]
             ID_DETAILS: lambda _e: self.show_details(),
             ID_WHY: lambda _e: self.run_lines(self.session.why),
             ID_SCALE: lambda _e: self.run_lines(self.session.scale_report),
-            ID_LOOK: lambda _e: self.run_lines(self.session.look_ahead),
-            ID_PROFILE: lambda _e: self.run_lines(self.session.profile),
+            ID_LOOK: lambda _e: self.run_slowly(
+                self.session.look_ahead,
+                phrasing.working_look(self.session.direction)),
+            ID_PROFILE: lambda _e: self.run_slowly(
+                self.session.profile,
+                phrasing.working_profile(self.session.direction)),
             ID_WATER: lambda _e: self.run_observations(self.session.water),
             ID_LANDMARKS: lambda _e: self.run_observations(
                 self.session.landmarks),
@@ -310,6 +314,26 @@ class AtlasFrame(wx.Frame if wx else object):  # type: ignore[misc]
         for item in producer():
             position = None if item.lat is None else (item.lat, item.lon)
             self.observe(item.text, position)
+
+    def run_slowly(self, producer, notice: str, *,
+                   observations: bool = False) -> None:
+        """Announce, return, then work.
+
+        A wx handler holds the event loop until it returns, so an
+        observation added at the top of a slow command is only spoken
+        once the command has finished, which is the one moment it was
+        meant to cover. CallAfter puts the work on the next turn of the
+        loop, so the notice is heard while the work runs rather than
+        after it.
+
+        Looking ahead walks forty points and a transect sixty. Several
+        seconds of silence with a screen reader is indistinguishable
+        from a program that has stopped.
+        """
+        self.observe(notice)
+        wx.CallAfter(
+            self.run_observations if observations else self.run_lines,
+            producer)
 
     def refresh(self) -> None:
         summary = self.session.summary()
@@ -484,7 +508,9 @@ class AtlasFrame(wx.Frame if wx else object):  # type: ignore[misc]
         name = self._ask(*phrasing.PROMPTS["transect"])
         if not name:
             return
-        self.run_observations(lambda: self.session.transect_to(name))
+        self.run_slowly(lambda: self.session.transect_to(name),
+                        phrasing.working_transect(name),
+                        observations=True)
 
     def ask_radius(self) -> None:
         value = self._ask(*phrasing.PROMPTS["radius"])
@@ -514,8 +540,10 @@ class AtlasFrame(wx.Frame if wx else object):  # type: ignore[misc]
         index = self._choose(*phrasing.PROMPTS["follow"], labels)
         if index is None:
             return
-        self.run_observations(
-            lambda: self.session.follow(options[index][0]))
+        chosen = options[index][0]
+        self.run_slowly(lambda: self.session.follow(chosen),
+                        phrasing.working_follow(chosen),
+                        observations=True)
 
     def ask_bookmark_name(self) -> None:
         name = self._ask(*phrasing.PROMPTS["bookmark_name"])
@@ -532,9 +560,9 @@ class AtlasFrame(wx.Frame if wx else object):  # type: ignore[misc]
         index = self._choose(*phrasing.PROMPTS["bookmark_go"], labels)
         if index is None:
             return
-        mark = marks[index]
-        self.observe(phrasing.going_to(mark.label))
-        self.session.jump(mark.lat, mark.lon, mark.label)
+        label = marks[index].label
+        self.observe(phrasing.going_to(label))
+        self.session.goto_bookmark(label)
         self.refresh()
 
     def show_about(self) -> None:

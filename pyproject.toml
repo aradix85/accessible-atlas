@@ -17,16 +17,16 @@ keywords = [
 authors = [{ name = "aradix85" }]
 classifiers = [
     "Development Status :: 3 - Alpha",
-    "Environment :: Console",
+    "Environment :: Win32 (MS Windows)",
     "Intended Audience :: Education",
     "Intended Audience :: End Users/Desktop",
     "Natural Language :: English",
-    # The console version runs anywhere. The graphical one is Windows in
-    # practice: it depends on wxPython for real Win32 controls, which is
-    # what makes it work with NVDA, and there are no wxPython wheels for
-    # Linux. Claiming OS independence was simply untrue.
+    # One interface, and it is wxPython: real Win32 controls are what
+    # make it work with NVDA. There are no wxPython wheels on PyPI for
+    # Linux, so Linux is not claimed. It was claimed before on the
+    # strength of a console version that has since been removed, which
+    # made the claim true and the tool two tools.
     "Operating System :: Microsoft :: Windows",
-    "Operating System :: POSIX :: Linux",
     "Operating System :: MacOS",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
@@ -73,7 +73,6 @@ Issues = "https://github.com/aradix85/accessible-atlas/issues"
 Changelog = "https://github.com/aradix85/accessible-atlas/blob/main/CHANGELOG.md"
 
 [project.scripts]
-atlas = "accessibleatlas.ui.explorer:main"
 atlas-doctor = "accessibleatlas.ui.doctor:main"
 atlas-data = "accessibleatlas.data.fetch:main"
 

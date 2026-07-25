@@ -1,19 +1,22 @@
-"""The two interfaces, the help, and the README must agree.
+"""The interface, the session and the README must agree.
 
-Every problem this file guards against was real, and all of them were
-the same shape: two lists of the same thing, kept by hand, drifting.
+There is one interface now, so the class of bug this file was written
+for has changed shape. It has not gone away. What is left is the more
+useful half:
 
-  - ``t`` was a command with no prompt behind it, so pressing it on
-    Windows ended the session with a traceback
-  - following a river was built, documented in the README and announced
-    in the CHANGELOG, and no interface could reach it
-  - the README's key table was missing four commands, one of them the
-    transect the README itself is organised around
-  - the console had its own copy of the whole tool, so the same question
-    gave different answers depending on which interface was open
+  - a capability can exist, be tested, be documented and be unreachable.
+    Following a river was all four for two releases: the session could
+    do it, and the only dialog that called it offered neighbouring
+    countries, so no key anywhere led to it.
+  - the README's key table drifted four commands out of date, one of
+    them the transect the README is organised around.
 
-None of those show up as a failing assertion about behaviour. They only
-show up when you compare two lists, which is what these tests do.
+Both are found by comparing two lists that are kept by hand. Neither
+shows up as a failing assertion about behaviour, which is why they
+survived a suite that passed.
+
+Read statically, so this runs on a fresh checkout with neither wxPython
+nor five gigabytes of map data anywhere near the machine.
 """
 
 from __future__ import annotations
@@ -27,14 +30,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src" / "accessibleatlas"
 GUI = (SRC / "ui" / "gui.py").read_text()
-CONSOLE = (SRC / "ui" / "explorer.py").read_text()
-PHRASING = (SRC / "ui" / "phrasing.py").read_text()
 SESSION = (SRC / "ui" / "session.py").read_text()
 README = (ROOT / "README.md").read_text()
-
-# Read statically, like the other structural tests. These are exactly
-# the checks worth having on a fresh checkout, before geopandas or five
-# gigabytes of map data are anywhere near the machine.
 
 
 def _literal(source: str, name: str):
@@ -46,85 +43,34 @@ def _literal(source: str, name: str):
     raise AssertionError(f"{name} not found")
 
 
-def _dict_keys(source: str, function: str) -> set[str]:
-    """Constant keys of the dict a function returns."""
-    for node in ast.walk(ast.parse(source)):
-        if isinstance(node, ast.FunctionDef) and node.name == function:
-            for inner in ast.walk(node):
-                if isinstance(inner, ast.Dict):
-                    return {key.value for key in inner.keys
-                            if isinstance(key, ast.Constant)
-                            and isinstance(key.value, str)}
-    raise AssertionError(f"{function} returns no dict")
+# --------------------------------------------------- reaching the tool
+
+# Session members the interface is not expected to call. Everything else
+# it must, because a question the tool can answer and no key asks is a
+# question the tool does not have. Adding to this list is a decision to
+# leave something unreachable, which is the point: it should cost a line
+# of justification rather than pass as an oversight.
+NOT_A_COMMAND = {
+    "describe",          # every answer goes through summary or details
+    "forget_previous",   # jump does this
+    "zoom_into_town",    # toggle_zoom picks the direction
+    "zoom_out",          # likewise
+    "where_am_i",        # a label for transect headings
+    "scale",             # scale_report is the readable form
+    "min_pop",           # part of scale
+}
 
 
-ARGUMENT_HINTS = _literal(PHRASING, "ARGUMENT_HINTS")
-HELP = _literal(PHRASING, "HELP")
-SIMPLE_KEYS = _dict_keys(CONSOLE, "_commands")
-ARGUMENT_KEYS = _dict_keys(CONSOLE, "_with_argument")
-MOVEMENT_KEYS = _literal(SESSION, "MOVEMENT_KEYS")
-
-
-def console_keys() -> set[str]:
-    """Every key the console accepts."""
-    return SIMPLE_KEYS | ARGUMENT_KEYS | set(MOVEMENT_KEYS)
-
-
-# --------------------------------------------------------- the console
-
-class TestConsoleKeys:
-
-    def test_every_argument_command_has_a_prompt(self):
-        """A command with no prompt behind it used to be a crash.
-
-        run_keys looked the prompt up in a second table, and a key
-        present in one and absent from the other raised KeyError in the
-        middle of the input loop, with no console to show it in.
-        """
-        missing = ARGUMENT_KEYS - set(ARGUMENT_HINTS)
-        assert not missing, \
-            f"take an argument but have nothing to ask: {missing}"
-        for letter in ARGUMENT_KEYS:
-            prompt, hint = ARGUMENT_HINTS[letter]
-            assert prompt and hint
-
-    def test_no_prompt_without_a_command(self):
-        extra = set(ARGUMENT_HINTS) - ARGUMENT_KEYS
-        assert not extra, f"prompts for commands that do not exist: {extra}"
-
-    def test_every_key_is_in_the_help(self):
-        """A command nobody can find is a command nobody has."""
-        listed = set(re.findall(r"^\s{2}(\S+)", "\n".join(HELP), re.M))
-        # The help groups the eight movement keys and the two step keys
-        # as sets, and names enter and x in prose.
-        listed |= set("wasdqezc") | {"+", "-", "=", "_", ",", ".", "?"}
-        missing = console_keys() - listed
-        assert not missing, f"commands missing from the help: {missing}"
-
-    def test_help_lists_nothing_imaginary(self):
-        listed = set(re.findall(r"^\s{2}(\S)\s{2,}", "\n".join(HELP),
-                                re.M))
-        imaginary = listed - console_keys() - {"h", "x"}
-        assert not imaginary, f"help lists non-commands: {imaginary}"
-
-
-# ---------------------------------------------- the two interfaces
-
-# The questions the tool answers. Both interfaces have to reach every
-# one of them: a capability wired to only one of them is how the console
-# ended up unable to follow a river while the session could, and how the
-# relief threshold went missing from one landmark query and not the
-# other. Add a question here and both interfaces fail until they carry
-# it.
-CAPABILITIES = [
-    "summary", "details", "why", "scale_report",
-    "move", "jump", "back", "forward", "change_step", "toggle_zoom",
-    "look_ahead", "profile", "water", "landmarks", "within",
-    "neighbours", "transect_to", "distance_to", "follow",
-    "find_country", "find_places",
-    "set_bookmark", "bookmark_list", "history_list",
-    "coverage_report", "data_status", "inspect_point",
-]
+def session_members() -> set[str]:
+    """Everything Session offers, ignoring privates."""
+    for node in ast.walk(ast.parse(SESSION)):
+        if isinstance(node, ast.ClassDef) and node.name == "Session":
+            return {
+                item.name for item in node.body
+                if isinstance(item, ast.FunctionDef)
+                and not item.name.startswith("_")
+            }
+    raise AssertionError("Session not found")
 
 
 def _is_self_session(node) -> bool:
@@ -134,11 +80,11 @@ def _is_self_session(node) -> bool:
 
 
 def session_calls(source: str) -> set[str]:
-    """Which Session members an interface actually touches.
+    """Which Session members the interface actually touches.
 
-    Follows a local alias too: writing ``state = self.session`` once and
-    then ``state.why()`` is the same reach, and a check that missed it
-    would be satisfied by a rename.
+    Follows a local alias too: ``state = self.session`` and then
+    ``state.why()`` is the same reach, and a check that missed it would
+    be satisfied by a rename.
     """
     tree = ast.parse(source)
     aliases = {
@@ -158,76 +104,99 @@ def session_calls(source: str) -> set[str]:
     return found
 
 
-@pytest.mark.parametrize("capability", CAPABILITIES)
-def test_both_interfaces_reach(capability):
-    for name, source in (("console", CONSOLE), ("interface", GUI)):
-        assert capability in session_calls(source), \
-            f"the {name} cannot reach session.{capability}()"
+@pytest.mark.parametrize(
+    "capability", sorted(session_members() - NOT_A_COMMAND))
+def test_every_capability_is_reachable(capability):
+    """Built, tested, documented and unreachable is a real state."""
+    assert capability in session_calls(GUI), \
+        f"nothing in the interface reaches session.{capability}()"
 
 
-class TestSharedLogic:
-    """Neither interface may reimplement what Session already does.
+def test_the_exception_list_is_honest():
+    """An entry for something Session no longer has is a stale excuse,
+    and would quietly stop guarding whatever replaced it."""
+    stale = NOT_A_COMMAND - session_members()
+    assert not stale, f"excused members that do not exist: {stale}"
 
-    The graphical side has been checked for this since it was written.
-    The console was the one that had a second copy, and nothing looked.
+
+# ------------------------------------------------------ one interface
+
+class TestOneInterface:
+    """The console was a second implementation and is gone.
+
+    It kept its own position, step ladder, history, zoom and wording,
+    which is why for a while `p Springfield` asked which one here and
+    quietly took the largest there, and why landmarks were queried
+    without the relief threshold on one side and with it on the other.
+    Merging the two was the fix; having one is what stops it recurring.
     """
 
-    def test_console_uses_session(self):
-        assert "from accessibleatlas.ui.session import" in CONSOLE
-        assert "self.session = Session(" in CONSOLE
+    def test_no_second_interface(self):
+        assert not (SRC / "ui" / "explorer.py").exists()
 
-    def test_console_keeps_no_position_of_its_own(self):
+    def test_the_interface_uses_session(self):
+        assert "from accessibleatlas.ui.session import Session" in GUI
+        assert "self.session = Session(" in GUI
+
+    def test_the_interface_keeps_no_state_of_its_own(self):
         """Two positions is two answers to "where am I"."""
         for forbidden in ("self.lat", "self.lon", "self.step_index",
-                          "self.history", "self.bookmarks"):
-            assert forbidden not in CONSOLE, \
-                f"the console keeps its own {forbidden}"
+                          "self.history", "STEPS = ["):
+            assert forbidden not in GUI, \
+                f"the interface keeps its own {forbidden}"
 
-    def test_console_does_not_duplicate_step_sizes(self):
-        assert "STEPS = [" not in CONSOLE
+    def test_the_interface_phrases_nothing_itself(self):
+        """Every user-facing string lives in phrasing.py, so rewording
+        or translating happens in one place."""
+        for forbidden in ("kilometres", "metres to the", "Give a ",
+                          "not found:"):
+            assert forbidden not in GUI, \
+                f"the interface phrases '{forbidden}' itself"
 
-    def test_no_interface_phrases_anything_itself(self):
-        """Every user-facing string lives in phrasing.py.
+    def test_slow_commands_announce_before_they_work(self):
+        """A wx handler holds the event loop until it returns, so a
+        notice added at the top of a slow command is spoken after it.
+        Looking ahead walks forty points; silence reads as a freeze."""
+        assert "def run_slowly" in GUI
+        assert "wx.CallAfter" in GUI
+        slow_calls = set()
+        for node in ast.walk(ast.parse(GUI)):
+            if not (isinstance(node, ast.Call)
+                    and getattr(node.func, "attr", "") == "run_slowly"):
+                continue
+            slow_calls |= session_calls(ast.unparse(node))
+        for slow in ("look_ahead", "profile", "transect_to", "follow"):
+            assert slow in slow_calls, f"{slow} works in silence"
 
-        The README has promised this from the start, so that rewording
-        or translating happens in one place. It was true of the
-        graphical interface and not of the console, which held 84
-        strings of its own, including its entire help.
-        """
-        for name, source in (("console", CONSOLE), ("interface", GUI)):
-            for forbidden in ("kilometres", "metres to the",
-                              "Give a ", "not found:"):
-                assert forbidden not in source, \
-                    f"the {name} phrases '{forbidden}' itself"
 
-
-# ---------------------------------------------------------- the README
+# --------------------------------------------------------- the README
 
 class TestDocumentation:
-    """The README's key table has to be the key table.
 
-    It listed neither the transect, nor landmarks, nor zoom, nor the
-    coverage report. Four commands, one of them the third of the three
-    questions the README is organised around.
-    """
+    def menu_shortcuts(self) -> set[str]:
+        """Every shortcut the menu bar declares."""
+        return {found.strip() for found in re.findall(r'\\t([^"\']+)"', GUI)}
 
-    def readme_keys(self) -> set[str]:
-        table = README[README.index("| Key |"):]
+    def readme_shortcuts(self) -> set[str]:
+        table = README[README.index("| Shortcut |"):]
         table = table[:table.index("\n\n")]
-        keys: set[str] = set()
+        found: set[str] = set()
         for row in table.splitlines()[2:]:
-            cell = row.split("|")[1]
-            keys.update(re.findall(r"`([^`]+)`", cell))
-        return {k.split()[0] for k in keys if len(k.split()[0]) == 1}
+            cells = row.split("|")
+            if len(cells) > 2:
+                found.update(re.findall(r"`([^`]+)`", cells[1]))
+        return found
 
-    def test_readme_lists_every_command(self):
-        documented = self.readme_keys() | set("wasdqezc") | {"=", "_", "?"}
-        missing = console_keys() - documented
-        assert not missing, f"commands missing from the README: {missing}"
+    def test_readme_documents_every_shortcut(self):
+        # The eight directions are a diagram and the focus keys are in
+        # the pane table, both above the key table.
+        grouped = set("WEDCSZAQ") | {"F6", "F7", "F8"}
+        missing = self.menu_shortcuts() - self.readme_shortcuts() - grouped
+        assert not missing, f"shortcuts missing from the README: {missing}"
 
-    def test_readme_invents_nothing(self):
-        invented = self.readme_keys() - console_keys() - {"h", "x"}
-        assert not invented, f"README documents non-commands: {invented}"
+    def test_readme_invents_no_shortcuts(self):
+        invented = self.readme_shortcuts() - self.menu_shortcuts()
+        assert not invented, f"README documents non-shortcuts: {invented}"
 
     def test_readme_states_the_real_step_range(self):
         """It said 1 km to 1000 km. The floor has been 250 m since the
@@ -238,6 +207,6 @@ class TestDocumentation:
 
     def test_the_fetcher_is_named_as_installed(self):
         """The coverage report tells you to run it, so it has to exist
-        after a pip install, and be called what it is called."""
+        after a pip install and be called what it is called."""
         assert "atlas-data" in README
         assert "scripts/fetch_data.py" not in README

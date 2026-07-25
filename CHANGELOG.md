@@ -7,6 +7,26 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [0.2.0b2] - beta
 
+### Removed
+
+- **The console interface.** It began as a first test version and stayed,
+  and by the end it was a second implementation of the whole tool: its
+  own position, step ladder, history, zoom and wording. Two copies do
+  what two copies do. `p Springfield` asked which one in the interface
+  and quietly took the largest in the console; landmarks were queried
+  with the relief threshold on one side and without it on the other; the
+  "say only what changed" design existed in one of them and not the
+  other; and `t` was a command with no prompt behind it, which ended a
+  Windows session with a traceback. Merging them was one fix, but two
+  interfaces means two key maps, two help systems and two of every row
+  in the README. One interface means the command list is generated from
+  the menu bar and cannot drift at all.
+
+  The `atlas` command is gone with it, and Linux is no longer claimed:
+  it was true only because of the console, since wxPython has no Linux
+  wheels on PyPI.
+
+
 The tool could not explain itself. Everything it knew about why an
 answer looked the way it did lived in the README, which you read once
 before installing, with nothing yet to attach it to. This release moves

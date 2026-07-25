@@ -81,9 +81,12 @@ Should it be shorter by default with the rest behind a second key?
 - Prefix and substring search over five million names is a few
   milliseconds, but the first alternate-name lookup of a session costs
   about a second while an index is built.
-- The graphical interface is Windows and NVDA in practice. It has not
-  been tried with JAWS, Narrator, or a braille display by anyone but the
+- Windows and NVDA is what this has been used on. It has not been tried
+  with JAWS, Narrator, VoiceOver, or a braille display by anyone but the
   author.
+- The console version has been removed. If you were using it, that is
+  worth an issue: it means the one interface does not reach you, and
+  that is a different problem from the ones listed here.
 - The explanation behind Ctrl+Y is the newest thing here and the least
   worn in. It names a threshold and a count; whether that is what you
   wanted to know at the moment you asked is exactly the kind of thing

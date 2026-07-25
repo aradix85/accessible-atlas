@@ -71,14 +71,17 @@ design work lives. Changes there are welcome and low risk. Every string a
 user sees lives there, including dialog prompts and the console help,
 and a test asserts that neither interface phrases anything itself.
 
-**One session, two key maps.** `ui/session.py` holds everything both
-interfaces need. `ui/explorer.py` and `ui/gui.py` map keys and widgets
-onto it and own nothing else. This is the rule most easily broken by
-adding "just one thing" to whichever interface you happen to be in, and
-it stayed broken for a while: the console kept its own position, step
-ladder, history and wording, and the two answered the same question
-differently. Add a capability to `Session`, list it in `CAPABILITIES` in
-`tests/test_parity.py`, and wire both.
+**One session, one interface.** `ui/session.py` is the tool; `ui/gui.py`
+maps keys and widgets onto it and owns nothing else. There used to be a
+console as well, which began as a first test and ended up holding a
+second copy of the position, the step ladder, the history, the zoom and
+the wording, so the two answered the same question differently. It has
+been removed rather than kept in sync.
+
+A capability that lives in `Session` and no key reaches is not a
+capability. `tests/test_parity.py` asserts that the interface reaches
+every public member, with a short list of documented exceptions; adding
+to that list should cost a line of justification.
 
 **A step size is not a setting.** It decides which settlements are worth
 naming, how far a landform must rise to count, and which road classes
