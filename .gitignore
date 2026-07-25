@@ -1,0 +1,29 @@
+# Data: downloaded, not committed. Several gigabytes.
+/data/
+*.npy
+*.nc
+*.tif
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# Tools
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Editors
+.vscode/
+.idea/
+*.swp
+.DS_Store
+/transport/  
+*.gpkg  

@@ -1,0 +1,87 @@
+# Beta: what this most needs answers to
+
+The whole tool has been built by one person who is blind, which is the
+right person to design it and the wrong person to judge it. He knows the
+grammar of every line because he invented it, and can no longer hear what
+someone hears who does not. That is not modesty, it is structural: the
+only ways out are time or a second user.
+
+Every improvement that mattered so far came from friction during use, not
+from thinking about design. The step size felt too large. The place name
+came too late in the line. "IJmuiden, in the North Sea" sounded wrong.
+None of those were predicted; all three were right.
+
+So the most useful thing you can report is not "this could be better"
+but **"here I had to stop and think"**. That hesitation is the data.
+
+## The open questions
+
+**1. The movement line only says what changed.**
+
+Stepping north gives `Katwijk aan Zee 8.5 kilometres SE` rather than the
+whole line again. Silence about a thing means it did not change: same
+province, same water, same elevation. The full line is 74 characters, the
+short one 28.
+
+This is the biggest guess in the design. After ten steps, does the
+absence of a region still feel like orientation, or do you lose your grip
+on where you are? Ctrl+Space always gives the complete line — do you find
+yourself pressing it constantly, or hardly ever?
+
+**2. The step ladder runs from 250 m to 1000 km, starting at 50 km.**
+
+Fifty kilometres was chosen because it covers a country quickly. In
+practice the first complaint about this tool was that it felt too coarse.
+Is 50 km the right place to start, or should it open at 10?
+
+**3. Ctrl+I for "what lies in between".**
+
+The console uses `t`, and Ctrl+T would match it but is taken by "travel
+to selected observation". Ctrl+I is a placeholder for "in between" and
+nobody has decided it is right.
+
+**4. Omission as a convention.**
+
+Beyond the movement line, the tool leaves things out rather than saying
+"unchanged" or "none": no islands section when there are no islands, no
+roads section when nothing has been fetched. Is absence readable, or does
+it leave you wondering whether the layer is missing or the data is?
+
+**5. "at sea" as a transition.**
+
+Crossing from land to water says `at sea`. Two words. Is that enough of
+an event, given that everything else about the answer changes at once:
+no elevation, no province, a coast bearing instead of a border?
+
+**6. The full description is around thirty lines.**
+
+It is grouped and each group is labelled, so a screen reader can be
+stepped through it. But it is a lot to hear when you wanted one thing.
+Should it be shorter by default with the rest behind a second key?
+
+## What is known to be rough
+
+- Following a road gives its longest stretches, not a route. A motorway
+  in OpenStreetMap is two carriageways cut at every junction: the A7 in
+  Luxembourg is 57 km in 31 pieces, the longest 9.7 km. A single
+  traversal needs graph traversal, which is routing.
+- Relief is ranked by how far a landform rises above you, because real
+  prominence is not in the data. It behaves well in the Alps and on the
+  coast, but it is a proxy.
+- Districts are found by a radius guessed from the settlement's
+  population, because GeoNames stores a place as a point and not an
+  outline. A large city's edge is approximate.
+- Prefix and substring search over five million names is a few
+  milliseconds, but the first alternate-name lookup of a session costs
+  about a second while an index is built.
+- The graphical interface is Windows and NVDA in practice. It has not
+  been tried with JAWS, Narrator, or a braille display by anyone but the
+  author.
+
+## What would help most
+
+Run it for an hour and note where you hesitated. Not what you would
+change: where you had to work something out. Then say what you were
+trying to do at that moment.
+
+Issues, or the accessibility template in `.github/ISSUE_TEMPLATE`.

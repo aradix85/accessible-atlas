@@ -1,0 +1,34 @@
+name: Data problem
+description: Wrong place, wrong elevation, missing feature, disputed area
+labels: ["data"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Most data issues originate upstream rather than in this project.
+        Reporting them is still useful: sometimes we can correct or work
+        around them, as with the IJsselmeer being classified as an
+        alkaline lake.
+
+  - type: input
+    id: location
+    attributes:
+      label: Coordinates
+      placeholder: "52.07, 4.30"
+    validations:
+      required: true
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What is wrong
+      description: What does the tool say, and what should it say?
+    validations:
+      required: true
+
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of atlas-doctor for that point
+      description: "Run: atlas-doctor 52.07 4.30"
+      render: text

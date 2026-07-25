@@ -1,0 +1,46 @@
+name: Accessibility problem
+description: Output that reads awkwardly, braille issues, key conflicts
+labels: ["accessibility"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        These reports are the most valuable kind. Nothing has to be
+        technically broken: if something reads badly or works against
+        your screen reader, that is a real problem.
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What did you hear or read, and what did you expect?
+    validations:
+      required: true
+
+  - type: input
+    id: reader
+    attributes:
+      label: Screen reader and version
+      placeholder: "NVDA 2025.1, JAWS 2025, VoiceOver, Orca..."
+    validations:
+      required: true
+
+  - type: input
+    id: braille
+    attributes:
+      label: Braille display, if any
+      placeholder: "Focus 40, Brailliant BI 40X, none"
+
+  - type: input
+    id: platform
+    attributes:
+      label: Operating system
+      placeholder: "Windows 11, macOS 15, Ubuntu 24.04"
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to reproduce
+      description: Which keys did you press, starting from where?

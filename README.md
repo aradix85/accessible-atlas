@@ -1,0 +1,429 @@
+# Accessible Atlas
+
+A keyboard-driven world atlas for screen reader users. You move across
+the map in compass directions and hear where you are, instead of asking
+a single targeted question and getting a single answer back.
+
+Works entirely offline once the data is installed.
+
+**Beta.** It works and it is tested, but almost none of it has been
+tried by anyone other than its author, who cannot judge whether it reads
+naturally because he already knows the grammar. See BETA.md for the
+questions this most needs answers to.
+
+## Why this exists
+
+Navigation tools for blind users are egocentric and local: they tell you
+what is around you, right now, while you walk. That is useful, and well
+served by existing apps.
+
+What is missing is the other thing an atlas does. A map is an object you
+can search: you put a finger somewhere, move outward, and build a mental
+model of how places relate. Amsterdam is here, so what is north of it,
+and how far to the coast? That kind of exploration produces knowledge
+you did not know to ask for.
+
+This tool does that with geodata rather than pictures. There is no
+rendering anywhere; a map image would not help.
+
+## The three questions
+
+Everything is arranged around three questions rather than around data
+layers, because a layer per shortcut means the shortcut list grows with
+every source until the tool becomes the thing it was meant to replace.
+
+**Where am I.** One line while moving, and a full description on demand:
+the containment path from continent down to district, where inside the
+region you are, elevation with its source, which island you are on, the
+districts around you, landmarks, roads and railways, the coast or the
+border, water, and the nearest places.
+
+**What is around me.** Places within a radius, what lies ahead in the
+direction you were going, an elevation profile, the water nearby.
+
+**How does this connect.** What lies between here and another place, as
+a sequence rather than a distance: which countries you cross and where,
+which rivers, which motorways, where the land rises. Following a line as
+movement: a border, a river, a road. Distance to a place, neighbouring
+countries with border lengths.
+
+## What is in it
+
+| Layer | Coverage | Count |
+|---|---|---|
+| Settlements | worldwide | 4,988,939 |
+| Islands | worldwide | 174,992 |
+| Districts and neighbourhoods | worldwide | 170,330 |
+| Landmarks: relief, transport, water, built | worldwide | 2,281,464 |
+| Borders, provinces, disputed areas | worldwide | Natural Earth 10m |
+| Rivers, lakes, seas | worldwide | 1,473 / 1,355 / 306 |
+| Elevation | worldwide at 1 km | ETOPO 2022 |
+| Elevation | per country at 90 m | Copernicus DEM |
+| Roads and railways | per country | OpenStreetMap |
+
+The last two are regional on purpose. Copernicus worldwide would be
+25,408 tiles and upwards of 66 GB; the OSM planet file is over 70 GB
+compressed. You explore anywhere and fetch detail where you go often.
+
+## Install
+
+Windows with NVDA is what the graphical interface is built for: wxPython
+gives real Win32 controls, which is why a screen reader can navigate it
+at all. The console version runs anywhere.
+
+```
+git clone https://github.com/aradix85/accessible-atlas
+cd accessible-atlas
+python -m venv .venv
+.venv\Scripts\pip install -e ".[all]"
+```
+
+Then fetch the data. This is where the patience goes:
+
+```
+.venv\Scripts\python scripts/fetch_data.py --minimal    # ~500 MB, Europe
+```
+
+or the whole world, which is what the counts above describe:
+
+```
+.venv\Scripts\python scripts/fetch_data.py --fine-elevation
+.venv\Scripts\python scripts/fetch_data.py --dem Netherlands Belgium
+.venv\Scripts\python scripts/fetch_data.py --osm europe/netherlands
+```
+
+About 5 GB in total, and the first start after fetching spends roughly a
+minute building a cache. After that it opens in two and a half seconds
+and answers in milliseconds.
+
+```
+atlas-gui        # graphical interface
+atlas            # or the console version
+atlas-doctor     # check the installation
+```
+
+Press `h` in the console or Ctrl+Shift+P in the interface for every
+command with its shortcut.
+
+## Two interfaces
+
+**`atlas-gui`** is the graphical one, and the better choice for most
+use. Every observation becomes a separate item in a list, which gives
+you three things a console cannot: normal screen reader navigation
+through your observations, a clean braille line per item instead of a
+scrolling stream, and the ability to read back through where you have
+been without the map moving.
+
+It uses real Win32 controls throughout, with no custom drawing, so your
+screen reader already knows how to handle everything. Requires wxPython
+(`pip install wxPython`).
+
+**`atlas`** is the console version. Lighter, no extra dependency, and
+fine for unhurried exploration. Braille follows the review cursor, which
+works until you start moving quickly and new lines overwrite what you
+were reading.
+
+Both share the same logic; only the presentation differs.
+
+## GUI layout
+
+Three panes, in tab order:
+
+| Pane | What | Focus key |
+|---|---|---|
+| Map | where you are; movement keys work here | F6 |
+| Observations | one item per thing said; read back through it | F7 |
+| Details | full description of the current spot | F8 |
+
+Arrow keys move the map, but only while the map pane has focus. Inside
+the observations list they keep doing what your screen reader expects.
+
+Reading through observations never moves you. Enter on an item, or
+Ctrl+T, travels to what that line refers to.
+
+Every action is in a menu with a shortcut, so nothing has to be
+memorised to be discoverable.
+
+## Keys
+
+Movement uses WASD with the diagonals on the surrounding keys, so the
+layout matches the geographic directions:
+
+```
+q w e        northwest  north  northeast
+a   d        west              east
+z s c        southwest  south  southeast
+```
+
+| Key | Action |
+|---|---|
+| `+` `-` | step size, 1 km to 1000 km |
+| `,` `.` | back and forward through history |
+| enter | full description of this spot |
+| `l` | what lies ahead, without walking there |
+| `v` | elevation profile |
+| `k` | water in the area |
+| `r <km>` | places within that many kilometres |
+| `n` | neighbouring countries with border length |
+| `g <country>` | go to a country |
+| `p <place>` | go to a place |
+| `b <country>` | follow the border with that country |
+| `f <place>` | how far is it to |
+| `m <name>` | set a bookmark |
+| `j <name>` | go to a bookmark |
+| `J` | list bookmarks |
+| `H` | where have I been |
+| `h` / `x` | help / quit |
+
+## Layout
+
+```
+src/atlasexplorer/
+├── paths.py          where data lives
+├── data/             elevation, places, water, sources
+├── core/             geo, navigate
+└── ui/               phrasing, explorer, doctor
+```
+
+| Module | Job | Depends on |
+|---|---|---|
+| `data.elevation` | elevation, two layers with fallback | nothing |
+| `data.places` | place names: load, filter, search | nothing |
+| `data.water` | rivers, lakes, seas | nothing |
+| `data.sources` | provenance, coverage, updates | data layer |
+| `core.geo` | query everything, return pure data | data layer |
+| `core.navigate` | history, bookmarks, looking, areas | core.geo |
+| `ui.phrasing` | what to say and how briefly | core |
+| `ui.session` | exploration state, interface-independent | core, ui.phrasing |
+| `ui.explorer` | console interface | ui.session |
+| `ui.gui` | wxPython interface | ui.session |
+
+Network code exists only in `scripts/fetch_data.py` and
+`data.sources`. The whole query side is network-free, so offline
+operation is a property rather than a promise. A test enforces this.
+
+`ui.phrasing` is meant to be rewritten. That is where the real design
+work sits (which three of forty places do you name?), while the layers
+below stay stable. Every user-facing string lives there, including
+dialog prompts, so rewording or translating happens in one place.
+
+`ui.session` holds the state both interfaces need. It contains no
+widgets and no printing, which means it is testable without wxPython
+installed and a third interface would start from working logic rather
+than copied code.
+
+## Data sources
+
+No single source wins everywhere. Measured, places in the same 60 by
+60 km box:
+
+| Region | Natural Earth | GeoNames cities500 | GeoNames full | Overture |
+|---|---|---|---|---|
+| Netherlands | 3 | 296 | 888 | **1960** |
+| Ukraine | 1 | 97 | **513** | 494 |
+| DR Congo | 0 | 0 | **75** | 4 |
+
+Overture is richest in the West and nearly empty in Africa. The full
+GeoNames dump is the only one that works everywhere. Natural Earth is
+excellent at overview scale and unusable below it.
+
+**Never use the GeoNames `cities500` extract.** It filters on *known*
+population above 500, and in poorly surveyed countries that figure is
+missing, so real places drop out. DR Congo has 118 places in cities500
+and 37,236 in the full country dump, a factor of 316. At point
+(-2, 23) cities500 finds Lodja at 181 km while the full dump has
+Bokwankusu at 18 km.
+
+Continental coverage in places per 10,000 km²: Europe 43, Asia 18,
+Oceania 7, South America 7, Africa 4.5. Per country it ranges from Italy
+(394) to South Sudan (0.36).
+
+| Source | What | Licence |
+|---|---|---|
+| Natural Earth 10m | countries, provinces, disputed areas, rivers, lakes, seas | public domain |
+| GeoNames | 12 million place names | CC BY 4.0 |
+| ETOPO 2022 | world elevation | public domain (NOAA) |
+| Copernicus DEM | elevation at 90 m | free, attribution required |
+| OpenStreetMap via Geofabrik | roads and railways, per country | ODbL 1.0, attribution required |
+
+**Attribution.** Roads and railways come from OpenStreetMap, licensed
+under the Open Database License 1.0. Wherever that data is shown, OSM has
+to be credited, and a derivative database that is published has to keep
+the same licence. Data you download and read locally is plain use, not
+redistribution. GeoNames is CC BY 4.0 and Copernicus requires attribution
+too; Natural Earth and ETOPO are public domain.
+
+Roads and railways are per region, not worldwide, and that is not a gap
+to be filled. The OSM planet file is over 70 GB compressed, and a country
+extract is 1 to 2 GB before filtering. Natural Earth was measured first
+and cannot substitute: its 25,413 railway lines carry no name column at
+all, and of its 56,600 roads only 19 percent have a name, which in the
+Netherlands turns out to be bare numbers like "35" and "314".
+
+One limit worth stating plainly: a road cannot be followed end to end
+from this data. The A7 in Luxembourg is 57 km but breaks into 31 separate
+runs, the longest 9.7 km, because the two carriageways are separate lines
+and every junction cuts them. Following one properly needs graph
+traversal, which is routing and a different project. What the tool offers
+is the longest stretches, and it says so.
+
+## Elevation
+
+| Source | Resolution | Size | Where |
+|---|---|---|---|
+| ETOPO 2022 60s | 2 km | 467 MB | worldwide, default |
+| ETOPO 2022 30s | 1 km | 1.9 GB | worldwide, `--fine-elevation` |
+| Copernicus DEM | 90 m | ~2 MB per degree tile | countries of choice |
+
+Automatic fallback: the fine tile when present, otherwise the world
+layer. The source is always reported, because the difference is
+resolution rather than noise.
+
+All figures below were measured on one machine, with the layers switched
+off one at a time so each can be seen on its own. Reference heights are
+published survey figures, not measurements from this data. Coordinates
+are given so the numbers can be reproduced:
+
+| Location | Point | 2 km | 1 km | Copernicus 90 m | Reference |
+|---|---|---|---|---|---|
+| The Hague | 52.0705, 4.3007 | 3 | 1 | 2.4 | 3 |
+| Vaalserberg | 50.7543, 6.0208 | 273 | 300 | 321.4 | 322 |
+| Signal de Botrange | 50.5011, 6.0906 | 666 | 683 | 688.4 | 694 |
+| Zugspitze | 47.4211, 10.9853 | 2389 | 2695 | not fetched | 2962 |
+| Mont Blanc | 45.8326, 6.8652 | 4009 | 4448 | not fetched | 4806 |
+| Ben Nevis | 56.7969, -5.0036 | 982 | 1158 | not fetched | 1345 |
+| Kilimanjaro | -3.0674, 37.3556 | 5727 | 5758 | not fetched | 5895 |
+| Everest | 27.9881, 86.9250 | 8157 | 8354 | not fetched | 8849 |
+
+Mean absolute error over these eight points: 334 m at 2 km, 185 m at
+1 km. Over the three with Copernicus coverage: 2 m.
+
+Everest shows the limit. At 2 km the peak is averaged away, and even at
+1 km it is still 495 m short. Summits are the worst case for any grid,
+because a peak is by definition the value a cell averages out. For real
+accuracy you need Copernicus tiles, and only where you fetched them.
+
+One caveat on the Copernicus column: it is a surface model, so it
+includes buildings and tree canopy, and in a city it shifts by metres
+over tens of metres. Ten metres from the point above, The Hague reads 5.3
+rather than 2.4. A single urban point is not a reproducible figure unless
+the coordinate is exact.
+
+**GLO-30 was tested and rejected.** Copernicus also comes at 30 m, but
+that costs 43 MB per degree tile against 5 MB. Across a 200-point
+transect through the Eifel they differ by 2.3 m on average. The extra
+detail sits between sample points, not in the point value, so an
+explorer reading point by point gains nothing.
+
+Speed, from `atlas-doctor --bench` with the worldwide dataset loaded:
+elevation lookup 29 microseconds, place lookup 0.6 ms, a brief
+`describe()` 3.2 ms, a full one 4.3 ms. Layers load in 2.4 s at startup.
+An online elevation API would be 50 to 200 ms per point.
+
+## What the tool says out loud
+
+**Disputed territories.** The Natural Earth country layer silently picks
+a side; Crimea is filed under Russia. The disputed-areas layer is
+queried separately, and the tool reports "Admin. by Russia; Claimed by
+Ukraine" along with a note that the base map takes a position here.
+
+**Thin coverage.** In areas mapped a hundred times more sparsely than
+Europe, the tool says so. This is an accessibility concern: a sighted
+user sees an empty map and knows data is missing, while someone hearing
+the map hears only silence, and silence sounds exactly like emptiness.
+
+**Elevation resolution.** See above.
+
+## Place filtering
+
+GeoNames' `fclass=P` holds not just settlements but city districts and
+abandoned villages. Unfiltered, The Hague returns neighbourhoods:
+
+| Unfiltered | Filtered |
+|---|---|
+| Schildersbuurt 0.4 km | The Hague 0.7 km |
+| Schilderswijk 0.6 km | Voorburg 4.1 km |
+| The Hague 0.7 km | Rijswijk 4.2 km |
+
+Kept: `PPL`, `PPLA`–`PPLA5`, `PPLC`, `PPLG`, `PPLL`, `PPLS`, `PPLF`.
+Dropped: `PPLX` (district), `PPLH` (historic), `PPLW`, `PPLQ`, `PPLR`,
+`PPLCH`.
+
+Duplicates are removed as well: two places within 3 km with closely
+matching names count as one. Search works on local names, so "Den Haag"
+resolves to "The Hague" through the `alternatenames` field.
+
+## Water
+
+Natural Earth physical, 5 MB: 1473 rivers, 1355 lakes, 306 seas and
+gulfs. Answers "which river runs here" and "which sea am I in".
+
+Note the scale: this is 10m data for world maps. The Rhine is there,
+small local streams are not. Natural Earth still classifies the
+IJsselmeer as an alkaline lake, which was true until the Afsluitdijk
+closed it off in 1932; that is corrected.
+
+## Tests
+
+```
+pytest                                     full suite
+pytest -m "not slow"                       skip slow tests
+pytest --cov --cov-report=term-missing     coverage
+ruff check .                               style and common errors
+mypy .                                     type checking
+```
+
+Ruff and mypy also run as tests, so a regression shows up.
+
+They find different things than the tests do. Tests check the paths you
+thought of; these two find the paths you did not. What they caught here:
+eleven overly broad `except Exception` blocks that treated a corrupt
+elevation tile the same as a programming error, a type annotation that
+lied, a dead variable left over from a rewrite, and a `zip()` without
+`strict=` that could silently shorten an elevation profile.
+
+Two real bugs came out of the test suite itself:
+
+**Cumulative drift.** Moving geodesically looks more correct, but on an
+ellipsoid the reverse azimuth is not azimuth+180. East then west shifted
+501 metres per round trip; after fifty round trips you were 25 km south
+without noticing. `move()` now follows the parallel and meridian grid
+for the cardinal directions, which is exactly reversible. The cost is
+0.2% distance error on east-west movement.
+
+**A crash on countries with no shared border.** Following the border
+between the Netherlands and Australia made shapely trip over an empty
+geometry.
+
+Both had the same failure mode, and it is the one this kind of tool is
+most vulnerable to: a *plausible wrong answer*. No crash, no error, just
+a number that sounds like any other number.
+
+## Known limitations
+
+**Border lengths run 10 to 20 percent low.** Natural Earth 10m
+generalises. The Ukraine-Russia border measures 1670 km against an
+official figure near 1974 km. Fine for comparison, not for citation.
+
+**Copernicus is a surface model.** It measures tree canopy and
+buildings, not bare ground. In forest it reads up to 30 m high.
+
+**GeoNames over HTTPS failed on some networks** with a TLS error, so the
+fetch script uses HTTP for GeoNames.
+
+**This is geodata, not maps.** Coordinates, polygons and elevation
+numbers. Nothing is drawn, so there is nothing to show a sighted person
+or export as an image. That would be a separate layer.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Bug reports and accessibility
+feedback are especially welcome; the author cannot test every screen
+reader and platform combination.
+
+## Licence
+
+GPL-3.0-or-later. See [LICENSE](LICENSE).
+
+Data sources carry their own licences, listed above. GeoNames requires
+attribution under CC BY 4.0; Copernicus DEM likewise.
