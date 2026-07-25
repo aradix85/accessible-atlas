@@ -77,45 +77,120 @@ compressed. You explore anywhere and fetch detail where you go often.
 
 Windows with NVDA is what this is built for: wxPython gives real Win32
 controls, which is why a screen reader can navigate it at all. macOS
-works too; Linux has no wxPython wheels on PyPI.
+works too. Linux has no wxPython wheels on PyPI, so it would have to be
+built from source.
+
+You need Python 3.11 or newer, and 3 to 5 GB of disk depending on how
+much of the world you want.
+
+**1. Get it, and build an environment.**
 
 ```
 git clone https://github.com/aradix85/accessible-atlas
 cd accessible-atlas
 python -m venv .venv
-.venv\Scripts\pip install -e ".[all]"
 ```
 
-Then fetch the data. This is where the patience goes:
+Then activate the environment. On Windows:
 
 ```
-atlas-data --minimal          # ~500 MB, Europe
+.venv\Scripts\activate
 ```
 
-or the whole world, which is what the counts above describe:
+On macOS:
 
 ```
-atlas-data --fine-elevation
-atlas-data --dem Netherlands Belgium
-atlas-data --osm europe/netherlands
+source .venv/bin/activate
 ```
 
-`atlas-data --status` says what is installed, `--check` looks for newer
-versions without downloading anything, `--update` fetches them and
-rebuilds the caches, and `--rebuild` clears the parsed caches on their
-own.
+Every command below assumes it is active. If one of them is not found,
+that is almost always what is missing.
 
-About 5 GB in total, and the first start after fetching spends roughly a
-minute building a cache. After that it opens in two and a half seconds
-and answers in milliseconds.
+**2. Install.**
 
 ```
-atlas-gui        # the atlas
-atlas-doctor     # check the installation
-atlas-data       # fetch or update the data
+pip install -e ".[all]"
 ```
 
-Ctrl+Shift+P lists every command with its shortcut.
+The base install pulls geopandas, shapely, pyproj, numpy and pandas.
+All of those have wheels; nothing needs a compiler on Windows or macOS.
+
+`[all]` adds three things on top: wxPython for the interface, rasterio
+for the 90 m elevation tiles, and netCDF4, which is only used while
+downloading to convert ETOPO. wxPython is a large download. If you want
+less, `".[gui,fetch]"` is the smallest set that both runs and can fetch
+its own data; you lose the 90 m tiles and fall back to the world
+elevation layer everywhere. `[dev]` adds pytest, ruff and mypy.
+
+**3. Fetch the data. This is where the patience goes.**
+
+Nothing works until this runs.
+
+```
+atlas-data --minimal
+```
+
+That is roughly 500 MB: borders, rivers and lakes worldwide, place
+names for six European countries, and world elevation at 2 km. Or take
+the whole world, which is what the counts above describe:
+
+```
+atlas-data
+```
+
+About 2.6 GB, most of it the 12 million GeoNames place names.
+
+Two layers are regional on purpose, because worldwide they are
+impossible: Copernicus at 90 m would be 25,408 tiles and upwards of
+66 GB, and the OpenStreetMap planet file is over 70 GB compressed. You
+explore anywhere and fetch detail where you go often:
+
+```
+atlas-data --dem Netherlands Belgium      # 90 m elevation, ~2 MB per degree tile
+atlas-data --osm europe/netherlands       # roads and railways, ~60 MB per country
+atlas-data --fine-elevation               # world elevation at 1 km instead of 2 km, +1.5 GB
+```
+
+Each of those can be run later, on its own, without refetching anything
+else. Everything together comes to around 5 GB.
+
+The first start after a fetch spends roughly a minute building a cache.
+After that it opens in two and a half seconds and answers in
+milliseconds.
+
+**4. Check it, then run it.**
+
+```
+atlas-doctor
+atlas-gui
+```
+
+`atlas-doctor` is the first thing to run whenever anything is odd. It
+reports, per layer, what is present and what is missing, and whether the
+basics behave. `atlas-doctor 52.07 4.30` does the same for a single
+point, including which source answered for it.
+
+### Where the data lands
+
+In `./data` next to `pyproject.toml` when you installed from a checkout
+as above. Otherwise in the platform data directory, which on Windows is
+`%LOCALAPPDATA%\AtlasExplorer\data`.
+
+Set `ATLAS_DATA_DIR` to put it anywhere else. Nothing is stored by
+absolute path, so moving the folder and pointing that variable at it is
+enough — worth knowing before you download five gigabytes onto a drive
+you did not mean to fill.
+
+### The rest of atlas-data
+
+`--status` says what is installed. `--check` looks for newer versions of
+the sources and downloads nothing. `--update` fetches them and clears
+the parsed caches, which matters more than it sounds: those caches are
+built from the downloads and know nothing about them, so leaving them in
+place after a refresh means the new data is on disk and the old data is
+what you read. `--rebuild` clears them on their own.
+
+Ctrl+Shift+P in the interface lists every command with its shortcut.
 
 ## One interface
 

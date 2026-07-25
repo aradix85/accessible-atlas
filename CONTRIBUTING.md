@@ -18,6 +18,8 @@ if any, which platform, and what you expected to hear.
 ```
 git clone https://github.com/aradix85/accessible-atlas
 cd accessible-atlas
+python -m venv .venv
+.venv\Scripts\activate          # macOS: source .venv/bin/activate
 pip install -e ".[all,dev]"
 atlas-data --minimal
 pytest
@@ -37,10 +39,12 @@ All three run in CI as well.
 
 `tests/test_architecture.py`, `tests/test_gui_structure.py` and
 `tests/test_parity.py` need neither the data nor geopandas, so they run
-on a fresh checkout. They compare lists that are kept by hand: the two
-interfaces against each other, the keys against the help, the help
-against the README. Every bug they were written for was drift rather
-than logic, including one that crashed the console on Windows.
+on a fresh checkout. They compare lists that are kept by hand: every
+public `Session` member against what the interface actually reaches, and
+the menu bar against the key table in the README, both ways. Every bug
+they were written for was drift rather than logic — a capability that
+was built, tested, documented and unreachable, and a key table four
+commands out of date.
 
 ## Design principles
 
